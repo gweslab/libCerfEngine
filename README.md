@@ -12,13 +12,13 @@ Niceties:
 - not every subsystem above is implemented to the end - find halts in code if you need a list. However it's enough for our WinCE emulator as of today.
 - Claude has verified this code dozens times against arch manuals and added citations everywhere but also found hundreds of errors which got fixed eventually against the same arch docs. At least this makes me believe that claude-verified parts are very correct. Probably.
 
-Built and used for [CE Runtime Foundation](https://github.com/gweslab/cerf) emulator. Earlier this JIT was inside the emulator and heavily coupled with it. It might still be coupled in some places since nobody put much effort into decoupling procedure.  ``¯\_(ツ)_/¯``
+Built and used for [CERF](https://github.com/gweslab/cerf) emulator. Earlier this JIT was inside the emulator and heavily coupled with it. It might still be coupled in some places since nobody put much effort into decoupling procedure.  ``¯\_(ツ)_/¯``
 
 > [!WARNING]
-> - Any fork [must show](LICENSE) "Based on CE Runtime Foundation - https://cerf.cx" in its UI
+> - Any fork [must show](LICENSE) "Based on CERF - https://cerf.cx" in its UI
 > - Non-commercial use only. Contact cerf.commercial@yaroslavkibysh.com for commercial usage license.
 
-I'm having no plans on updating this README so expect it's already rotten and misinforms you. Visit [CE Runtime Foundation repo](https://github.com/gweslab/cerf) for the first class usage example.
+I'm having no plans on updating this README so expect it's already rotten and misinforms you. Visit [CERF repo](https://github.com/gweslab/cerf) for the first class usage example.
 
 ## CerfIR and the compile chain
 Our brand new Intermediate Representation Layer™ conception we ~~stole~~ borrowed from [friends](THIRD_PARTY_NOTICES.md).
@@ -105,4 +105,4 @@ ctest --test-dir build -C Release
 
 ## License
 
-[CE Runtime Foundation License](LICENSE) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+[CERF License](LICENSE) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
