@@ -28,6 +28,7 @@ namespace MipsCp0 {
     constexpr uint32_t kWatchHi  = 19;
     constexpr uint32_t kXContext = 20;
     constexpr uint32_t kECC      = 26;
+    constexpr uint32_t kCacheErr = 27;
     constexpr uint32_t kTagLo    = 28;
     constexpr uint32_t kTagHi    = 29;
     constexpr uint32_t kErrorEPC = 30;
@@ -160,6 +161,8 @@ struct MipsCpuState {
     uint32_t cp0_lladdr;
     uint32_t cp0_xcontext;
     uint32_t cp0_ecc;
+    uint32_t cp0_cacheerr;
+    uint32_t cp0_pad;
 
     MipsTlbEntry tlb[kMipsTlbMax];
     uint32_t     nb_tlb;
@@ -195,7 +198,7 @@ struct MipsCpuState {
 
 static_assert(offsetof(MipsTlbEntry, pfn) == 24, "MipsTlbEntry layout");
 static_assert(sizeof(MipsTlbEntry) == 40, "MipsTlbEntry layout");
-static_assert(sizeof(MipsCpuState) == 5584, "MipsCpuState layout");
+static_assert(sizeof(MipsCpuState) == 5592, "MipsCpuState layout");
 
 inline void MipsResolvePendingBranch(MipsCpuState& s, uint32_t fallthrough) {
     if (s.branch_state == MipsBranch::kCond) {
