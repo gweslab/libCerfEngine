@@ -22,10 +22,11 @@ void MipsInsnDecoder::OnReady() {
     const bool has_64bit = cfg.isa_level != cerfengine::MipsIsaLevel::kMips1;
     const bool has_eret  = cfg.isa_level != cerfengine::MipsIsaLevel::kMips1;
     const bool has_rfe   = cfg.isa_level == cerfengine::MipsIsaLevel::kMips1;
+    const bool has_traps = cfg.isa_level != cerfengine::MipsIsaLevel::kMips1;
     decoder_.Configure(cfg.fpu, cfg.llsc,
                        cfg.isa_level == cerfengine::MipsIsaLevel::kMips4,
                        cfg.vr41xx_power_modes,
-                       has_64bit, has_eret, has_rfe, cfg.mips16,
+                       has_64bit, has_eret, has_rfe, has_traps, cfg.mips16,
                        cfg.tx39_multiply_add, cfg.macc_dmacc, cfg.madd16_dmadd16,
                        cfg.cop1_cop2_unusable);
     m16_decoder_.Configure(has_64bit, cfg.mips16_syscall);

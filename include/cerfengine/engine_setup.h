@@ -66,6 +66,7 @@ struct MipsFeatures {
     bool macc_dmacc         = false;
     bool madd16_dmadd16     = false;
     bool vr41xx_power_modes = false;
+    bool power_mode_sets_ie = false;
     bool cop1_cop2_unusable = false;
     uint32_t device_ip_mask = 0;
     uint32_t phys_addr_mask = 0xFFFFFFFFu;

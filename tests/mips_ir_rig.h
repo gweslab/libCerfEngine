@@ -101,6 +101,10 @@ public:
         st->pc             = kMipsRigVaBase;
     }
 
+    cerfengine::MipsBusAnswer MipsUnroutedAccess(uint32_t, cerfengine::MipsAccess) override {
+        return cerfengine::MipsBusAnswer::kNone;
+    }
+
     MipsRigEvents events;
     uint32_t      page_shift = 12;
 

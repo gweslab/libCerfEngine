@@ -15,7 +15,8 @@ CERFENGINE_REGISTER(MipsInterruptChannel);
 void MipsInterruptChannel::OnReady() {
     cpu_state_      = engine_.Get<MipsCpu>().State();
     device_ip_mask_ = engine_.GetSetup().mips.device_ip_mask;
-    standby_lines_  = kMipsCauseIpMask & ~device_ip_mask_;
+    core_ip_lines_  = kMipsCauseIpMask & ~device_ip_mask_;
+    power_mode_sets_ie_ = engine_.GetSetup().mips.power_mode_sets_ie;
     host_requests_  = &engine_.Get<HostRequestChannel>();
     idle_           = &engine_.Get<GuestIdleWait>();
     host_requests_->SetKick([this] { RequestDispatch(kDispatchHostClock); });
@@ -70,12 +71,10 @@ uint64_t MipsInterruptChannel::CyclesOutsideSuspend() {
     return clock_->Cycles() - suspended_cycles_;
 }
 
-/* Standby ends on an interrupt request its IM bit does not mask (VR4121 UM 10.2-10.4); Suspend
-   ends on the ICU's int_all (VR4131 UM 11.1 p187, VR4102 UM Table 15-3 text p326). */
 bool MipsInterruptChannel::InterruptPending(uint32_t idle) const {
     const uint32_t level = external_ip_.load(std::memory_order_acquire) & device_ip_mask_;
-    if (idle != MipsIdle::kStandby) return level != 0u;
-    const uint32_t lines = level | (cpu_state_->cp0_cause & standby_lines_);
+    if (idle == MipsIdle::kHalt || idle == MipsIdle::kStopCpu) return level != 0u;
+    const uint32_t lines = level | (cpu_state_->cp0_cause & core_ip_lines_);
     return (lines & cpu_state_->cp0_status & kMipsCauseIpMask) != 0u;
 }
 
@@ -97,6 +96,7 @@ void MipsInterruptChannel::OnCpuReset() {
 /* VR4102 UM p.643: "When the STANDBY instruction finishes the WB stage ... the internal clocks
    will shut down, thus freezing the pipeline." */
 void MipsInterruptChannel::EnterIdle(uint32_t next_pc) {
+    idle_->NoteEntry();
     MipsCpuState& s = *cpu_state_;
     if (s.branch_state != MipsBranch::kNone) MipsResolvePendingBranch(s, next_pc);
     else                                     s.pc = next_pc;
@@ -117,9 +117,14 @@ void MipsInterruptChannel::CloseSuspendSpan() {
     RunSuspendListeners();
 }
 
+void MipsInterruptChannel::EnterPowerMode(uint32_t next_pc) {
+    EnterIdle(next_pc);
+    if (power_mode_sets_ie_) cpu_state_->cp0_status |= 1u << MipsStatusBit::kIE;
+}
+
 void CERFENGINE_FASTCALL MipsInterruptChannel::StandbyInsnHelper(MipsInterruptChannel* channel,
                                                                  uint32_t next_pc) {
-    channel->EnterIdle(next_pc);
+    channel->EnterPowerMode(next_pc);
     if (!channel->WaitForInterrupt(MipsIdle::kStandby)) {
         channel->cpu_state_->idle_wait = MipsIdle::kStandby;
     }
@@ -127,7 +132,7 @@ void CERFENGINE_FASTCALL MipsInterruptChannel::StandbyInsnHelper(MipsInterruptCh
 
 void CERFENGINE_FASTCALL MipsInterruptChannel::SuspendInsnHelper(MipsInterruptChannel* channel,
                                                                  uint32_t next_pc) {
-    channel->EnterIdle(next_pc);
+    channel->EnterPowerMode(next_pc);
     channel->OpenSuspendSpan();
     if (channel->WaitForInterrupt(MipsIdle::kSuspend)) {
         channel->CloseSuspendSpan();

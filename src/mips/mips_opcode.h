@@ -55,12 +55,14 @@ namespace MipsOp {
     constexpr uint32_t kCACHE   = 0x2F;
     constexpr uint32_t kLD      = 0x37;
     constexpr uint32_t kLL      = 0x30;
+    constexpr uint32_t kLLD     = 0x34;
     constexpr uint32_t kLWC1    = 0x31;
     constexpr uint32_t kLWC2    = 0x32;
     constexpr uint32_t kPREF    = 0x33;
     constexpr uint32_t kLDC1    = 0x35;
     constexpr uint32_t kLDC2    = 0x36;
     constexpr uint32_t kSC      = 0x38;
+    constexpr uint32_t kSCD     = 0x3C;
     constexpr uint32_t kSWC1    = 0x39;
     constexpr uint32_t kSWC2    = 0x3A;
     constexpr uint32_t kSDC1    = 0x3D;
@@ -115,6 +117,12 @@ namespace MipsSpecial {
     constexpr uint32_t kDSLLV   = 0x14;
     constexpr uint32_t kDSRLV   = 0x16;
     constexpr uint32_t kDSRAV   = 0x17;
+    constexpr uint32_t kTGE     = 0x30;
+    constexpr uint32_t kTGEU    = 0x31;
+    constexpr uint32_t kTLT     = 0x32;
+    constexpr uint32_t kTLTU    = 0x33;
+    constexpr uint32_t kTEQ     = 0x34;
+    constexpr uint32_t kTNE     = 0x36;
     constexpr uint32_t kDSLL    = 0x38;
     constexpr uint32_t kDSRA    = 0x3B;
     constexpr uint32_t kDSRA32  = 0x3F;
@@ -133,6 +141,12 @@ namespace MipsRegimm {
     constexpr uint32_t kBGEZ    = 0x01;
     constexpr uint32_t kBLTZL   = 0x02;
     constexpr uint32_t kBGEZL   = 0x03;
+    constexpr uint32_t kTGEI    = 0x08;
+    constexpr uint32_t kTGEIU   = 0x09;
+    constexpr uint32_t kTLTI    = 0x0A;
+    constexpr uint32_t kTLTIU   = 0x0B;
+    constexpr uint32_t kTEQI    = 0x0C;
+    constexpr uint32_t kTNEI    = 0x0E;
     constexpr uint32_t kBLTZAL  = 0x10;
     constexpr uint32_t kBGEZAL  = 0x11;
 }

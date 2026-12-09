@@ -109,6 +109,8 @@ private:
     uint64_t MmioRead(uint32_t va, uint32_t pa, const char* who);
     template <MmioWidth kWidth>
     void     MmioWrite(uint32_t va, uint32_t pa, uint64_t value, const char* who);
+    [[noreturn]] void UnroutedRead(uint32_t va, uint32_t pa, const char* who);
+    void              UnroutedWrite(uint32_t va, uint32_t pa, uint64_t value, const char* who);
     [[noreturn]] void HaltUnmappedRead(uint32_t va, uint32_t pa, const char* who);
     [[noreturn]] void HaltUnmappedWrite(uint32_t va, uint32_t pa, uint64_t value,
                                         const char* who);
@@ -119,6 +121,7 @@ private:
     MmioBus*               bus_        = nullptr;
     void*                  bus_host_   = nullptr;
     MipsExceptionDelivery* exceptions_ = nullptr;
+    MipsSystemHost*        system_     = nullptr;
     MipsInterruptChannel*  channel_    = nullptr;
     MipsTranslationCache*  cache_      = nullptr;
     ClockHost*             clock_      = nullptr;

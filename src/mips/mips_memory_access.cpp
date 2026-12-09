@@ -24,6 +24,7 @@ void MipsMemoryAccess::OnReady() {
     bus_        = &engine_.Get<MmioBus>();
     bus_host_   = engine_.GetSetup().mmio.context;
     exceptions_ = &engine_.Get<MipsExceptionDelivery>();
+    system_     = engine_.GetSetup().mips_system;
     channel_    = &engine_.Get<MipsInterruptChannel>();
     cache_      = &engine_.Get<MipsTranslationCache>();
     engine_.AttachClock(clock_);
@@ -57,9 +58,24 @@ void MipsMemoryAccess::HaltUnmappedWrite(uint32_t va, uint32_t pa, uint64_t valu
                  va, pa, static_cast<unsigned long long>(value), cpu_state_->pc);
 }
 
+void MipsMemoryAccess::UnroutedRead(uint32_t va, uint32_t pa, const char* who) {
+    if (system_->MipsUnroutedAccess(pa, MipsAccess::kRead) == MipsBusAnswer::kBusError) {
+        exceptions_->RaiseBusError();
+    }
+    HaltUnmappedRead(va, pa, who);
+}
+
+void MipsMemoryAccess::UnroutedWrite(uint32_t va, uint32_t pa, uint64_t value, const char* who) {
+    switch (system_->MipsUnroutedAccess(pa, MipsAccess::kWrite)) {
+        case MipsBusAnswer::kDiscarded: return;
+        case MipsBusAnswer::kBusError:  exceptions_->RaiseBusError();
+        case MipsBusAnswer::kNone:      HaltUnmappedWrite(va, pa, value, who);
+    }
+}
+
 template <MmioWidth kWidth>
 uint64_t MipsMemoryAccess::MmioRead(uint32_t va, uint32_t pa, const char* who) {
-    if (bus_->Route(pa) == nullptr) HaltUnmappedRead(va, pa, who);
+    if (bus_->Route(pa) == nullptr) UnroutedRead(va, pa, who);
     DeliverDueClockEventsInBlock();
     if constexpr (kWidth == MmioWidth::kDword) {
         return host::MmioReadDword(bus_host_, pa);
@@ -76,7 +92,10 @@ void MipsMemoryAccess::LeaveBlockIfCpuStopped() {
 
 template <MmioWidth kWidth>
 void MipsMemoryAccess::MmioWrite(uint32_t va, uint32_t pa, uint64_t value, const char* who) {
-    if (bus_->Route(pa) == nullptr) HaltUnmappedWrite(va, pa, value, who);
+    if (bus_->Route(pa) == nullptr) {
+        UnroutedWrite(va, pa, value, who);
+        return;
+    }
     DeliverDueClockEventsInBlock();
     if constexpr (kWidth == MmioWidth::kDword) {
         host::MmioWriteDword(bus_host_, pa, value);

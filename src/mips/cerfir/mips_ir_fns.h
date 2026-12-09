@@ -161,5 +161,18 @@ void MipsIrHibernate(MipsIrContext& c);
 void MipsIrWait(MipsIrContext& c);
 void MipsIrBreak(MipsIrContext& c);
 void MipsIrSyscall(MipsIrContext& c);
+void MipsIrReservedInstruction(MipsIrContext& c);
+void MipsIrTge(MipsIrContext& c);
+void MipsIrTgeu(MipsIrContext& c);
+void MipsIrTlt(MipsIrContext& c);
+void MipsIrTltu(MipsIrContext& c);
+void MipsIrTeq(MipsIrContext& c);
+void MipsIrTne(MipsIrContext& c);
+void MipsIrTgei(MipsIrContext& c);
+void MipsIrTgeiu(MipsIrContext& c);
+void MipsIrTlti(MipsIrContext& c);
+void MipsIrTltiu(MipsIrContext& c);
+void MipsIrTeqi(MipsIrContext& c);
+void MipsIrTnei(MipsIrContext& c);
 
 }

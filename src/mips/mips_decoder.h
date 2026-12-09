@@ -11,7 +11,7 @@ namespace cerfengine {
 class MipsDecoder {
 public:
     void Configure(bool has_fpu, bool has_llsc, bool has_mips4, bool has_vr41xx_power_modes,
-                   bool has_64bit, bool has_eret, bool has_rfe, bool has_mips16,
+                   bool has_64bit, bool has_eret, bool has_rfe, bool has_traps, bool has_mips16,
                    bool has_tx39_multiply_add, bool has_macc_dmacc,
                    bool has_madd16_dmadd16, bool has_cop1_cop2_unusable);
 
@@ -56,6 +56,7 @@ private:
     static constexpr uint8_t kRare       = 1u << 3;
     static constexpr Entry   kNopEntry{MipsInsnKind::kNop, kRecognized};
 
+    static Entry Gated(MipsInsnKind kind, bool recognized, uint8_t flags = 0u);
     Entry ClassifyPrimary(uint32_t op) const;
     Entry ClassifySpecial(uint32_t funct) const;
     Entry ClassifyRegimm(uint32_t rt) const;
@@ -72,6 +73,7 @@ private:
     bool has_64bit_              = false;
     bool has_eret_               = false;
     bool has_rfe_                = false;
+    bool has_traps_              = false;
     bool has_mips16_             = false;
     bool has_tx39_multiply_add_  = false;
     bool has_macc_dmacc_         = false;

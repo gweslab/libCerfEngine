@@ -10,6 +10,7 @@ class ClockHost {
 public:
     virtual ~ClockHost() = default;
 
+    virtual void     IdleEntry()                = 0;
     virtual void     IdleStep(void* idle_event) = 0;
     virtual void     WaitStep(void* idle_event) = 0;
     virtual void     ExitIdle()                 = 0;

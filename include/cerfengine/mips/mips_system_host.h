@@ -18,6 +18,8 @@ enum class MipsTlbResult {
 
 enum class MipsAccess { kFetch, kRead, kWrite };
 
+enum class MipsBusAnswer { kNone, kBusError, kDiscarded };
+
 class MipsTlbContext;
 
 using MipsMapAddressFn  = MipsTlbResult (CERFENGINE_FASTCALL*)(void* context, MipsCpuState* st,
@@ -77,6 +79,7 @@ public:
 
     virtual MipsCp0Decision MipsCp0(uint32_t rd)        = 0;
     virtual void            MipsReset(MipsCpuState* st) = 0;
+    virtual MipsBusAnswer   MipsUnroutedAccess(uint32_t pa, MipsAccess acc) = 0;
 };
 
 }

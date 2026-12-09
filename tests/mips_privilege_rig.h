@@ -85,6 +85,10 @@ public:
         st->pc             = kHandler;
     }
 
+    cerfengine::MipsBusAnswer MipsUnroutedAccess(uint32_t, cerfengine::MipsAccess) override {
+        return cerfengine::MipsBusAnswer::kNone;
+    }
+
     uint32_t exceptions = 0;
     uint32_t exc_code   = 0;
 

@@ -133,6 +133,11 @@ bool MipsBlockCompiler::DecodeBlock(uint32_t guest_pc, uint32_t privilege) {
                                               block_ctx_.fetch_fault_res);
         return false;
     }
+    if (engine_.GetSetup().mips_system->MipsUnroutedAccess(block_ctx_.fetch_unbacked_pa, MipsAccess::kFetch) ==
+        MipsBusAnswer::kBusError) {
+        exceptions_->DeliverFetchBusError();
+        return false;
+    }
     engine_.Halt(cerfengine::HaltReason::kUnmappedPhysical,
                  "MipsBlockCompiler::Compile: decoded 0 instructions at 0x%08X: the "
                  "instruction fetch at 0x%08X (PA 0x%08X) reached a physical address "

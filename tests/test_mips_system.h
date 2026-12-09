@@ -37,6 +37,9 @@ public:
         st->min_page_shift = 12;
         st->pc             = entry_;
     }
+    cerfengine::MipsBusAnswer MipsUnroutedAccess(uint32_t, cerfengine::MipsAccess) override {
+        return cerfengine::MipsBusAnswer::kNone;
+    }
 
 private:
     static cerfengine::MipsTlbResult CERFENGINE_FASTCALL MapAddress(

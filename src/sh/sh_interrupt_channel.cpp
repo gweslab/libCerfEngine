@@ -124,6 +124,7 @@ bool ShInterruptChannel::Sleep() {
             return false;
         }
         cpu_state_->sleeping = kShSleepMode;
+        idle_->NoteEntry();
     }
     if (cpu_state_->sleeping == kShSleepStandby && StayInStandby()) return false;
     return idle_->Wait([this] {

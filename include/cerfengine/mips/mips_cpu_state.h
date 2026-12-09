@@ -83,16 +83,20 @@ namespace MipsExcCode {
     constexpr uint32_t kTLBS = 3;
     constexpr uint32_t kAdEL = 4;
     constexpr uint32_t kAdES = 5;
+    constexpr uint32_t kIBE = 6;
+    constexpr uint32_t kDBE = 7;
     constexpr uint32_t kSys = 8;
     constexpr uint32_t kBp  = 9;
     constexpr uint32_t kRI  = 10;
     constexpr uint32_t kCpU = 11;
     constexpr uint32_t kOv  = 12;
+    constexpr uint32_t kTr  = 13;
 }
 
 /* QEMU mips_cpu_do_interrupt (tlb_helper.c): PC = (BEV ? exception_base + 0x200 : EBase)
    + offset; offset 0x000 for a 32-bit-address NOMATCH refill with EXL clear, else 0x180. */
 namespace MipsExcVector {
+    constexpr uint32_t kReset      = 0xBFC00000u;
     constexpr uint32_t kBaseNormal = 0x80000000u;
     constexpr uint32_t kBaseBev    = 0xBFC00200u;
     constexpr uint32_t kOffRefill  = 0x000u;

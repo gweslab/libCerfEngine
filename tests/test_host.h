@@ -112,6 +112,7 @@ public:
     uint64_t MmioValue() const { return mmio_value_; }
     uint32_t BlocksCompiled() const { return blocks_compiled_; }
 
+    void     IdleEntry() override {}
     void     IdleStep(void*) override { TestFail("the guest entered an idle wait"); }
     void     WaitStep(void*) override { TestFail("the guest clock stopped"); }
     void     ExitIdle() override {}

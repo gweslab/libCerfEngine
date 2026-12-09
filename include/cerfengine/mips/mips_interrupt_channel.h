@@ -78,11 +78,13 @@ private:
     bool WaitForInterrupt(uint32_t idle);
     bool InterruptPending(uint32_t idle) const;
     void EnterIdle(uint32_t next_pc);
+    void EnterPowerMode(uint32_t next_pc);
     void IdleAfterInsn(uint32_t kind);
     void OpenSuspendSpan();
     void CloseSuspendSpan();
 
-    uint32_t standby_lines_ = 0;
+    uint32_t core_ip_lines_      = 0;
+    bool     power_mode_sets_ie_ = false;
 
     bool                               suspended_           = false;
     uint64_t                           suspend_start_cycle_ = 0;

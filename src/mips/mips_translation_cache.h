@@ -39,7 +39,7 @@ public:
 
 private:
     struct DmaRegionEntry { uint8_t* base = nullptr; uint32_t size = 0; };
-    static constexpr int kMaxDmaRegions = 4;
+    static constexpr int kMaxDmaRegions = 8;
 
     bool TryBlockIndexKey(uint32_t phys_start, uint32_t* key);
 

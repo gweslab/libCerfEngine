@@ -34,7 +34,7 @@ Kind Cop0Kind(const MipsDecodedInsn* d) {
 
 void MipsDecoder::Configure(bool has_fpu, bool has_llsc, bool has_mips4,
                             bool has_vr41xx_power_modes, bool has_64bit, bool has_eret,
-                            bool has_rfe, bool has_mips16, bool has_tx39_multiply_add,
+                            bool has_rfe, bool has_traps, bool has_mips16, bool has_tx39_multiply_add,
                             bool has_macc_dmacc, bool has_madd16_dmadd16,
                             bool has_cop1_cop2_unusable) {
     has_cop1_cop2_unusable_ = has_cop1_cop2_unusable;
@@ -45,6 +45,7 @@ void MipsDecoder::Configure(bool has_fpu, bool has_llsc, bool has_mips4,
     has_64bit_              = has_64bit;
     has_eret_               = has_eret;
     has_rfe_                = has_rfe;
+    has_traps_              = has_traps;
     has_mips16_             = has_mips16;
     has_tx39_multiply_add_  = has_tx39_multiply_add;
     has_macc_dmacc_         = has_macc_dmacc;
@@ -58,11 +59,11 @@ void MipsDecoder::Configure(bool has_fpu, bool has_llsc, bool has_mips4,
     primary_[MipsOp::kSPECIAL2] = Entry{MipsInsnKind::kUndefined, kRare};
 }
 
+MipsDecoder::Entry MipsDecoder::Gated(Kind kind, bool recognized, uint8_t flags) {
+    return Entry{recognized ? kind : Kind::kUndefined, static_cast<uint8_t>(flags | (recognized ? kRecognized : 0u))};
+}
+
 MipsDecoder::Entry MipsDecoder::ClassifyPrimary(uint32_t op) const {
-    const auto entry = [](Kind kind, bool recognized, uint8_t flags = 0u) {
-        return Entry{recognized ? kind : Kind::kUndefined,
-                     static_cast<uint8_t>(flags | (recognized ? kRecognized : 0u))};
-    };
     /* VR4121 UM Figure 28-1 (p.770-771) and VR4102 UM Figure 27-1 (p.674): COP1, COP2,
        LWC1/2, LDC1/2, SWC1/2 and SDC1/2 are marked pi, "invalid and cause coprocessor
        unusable exception". */
@@ -71,126 +72,137 @@ MipsDecoder::Entry MipsDecoder::ClassifyPrimary(uint32_t op) const {
         case MipsOp::kCOP1: case MipsOp::kCOP2: case MipsOp::kLWC1: case MipsOp::kLWC2:
         case MipsOp::kLDC1: case MipsOp::kLDC2: case MipsOp::kSWC1: case MipsOp::kSWC2:
         case MipsOp::kSDC1: case MipsOp::kSDC2:
-            return entry(Kind::kCopUnusable, true);
+            return Gated(Kind::kCopUnusable, true);
         default:
             break;
         }
     }
     switch (op) {
-    case MipsOp::kBEQ:   return entry(Kind::kBeq, true, kBranch);
-    case MipsOp::kBNE:   return entry(Kind::kBne, true, kBranch);
-    case MipsOp::kBLEZ:  return entry(Kind::kBlez, true, kBranch);
-    case MipsOp::kBGTZ:  return entry(Kind::kBgtz, true, kBranch);
-    case MipsOp::kJ:     return entry(Kind::kJ, true, kBranch);
-    case MipsOp::kJAL:   return entry(Kind::kJal, true, kBranch);
-    case MipsOp::kJALX:  return entry(Kind::kJalx, has_mips16_, kBranch);
-    case MipsOp::kBEQL:  return entry(Kind::kBeql, true, kBranch | kLikely);
-    case MipsOp::kBNEL:  return entry(Kind::kBnel, true, kBranch | kLikely);
-    case MipsOp::kBLEZL: return entry(Kind::kBlezl, true, kBranch | kLikely);
-    case MipsOp::kBGTZL: return entry(Kind::kBgtzl, true, kBranch | kLikely);
-    case MipsOp::kCOP1:  return entry(Kind::kUndefined, has_fpu_);
+    case MipsOp::kBEQ:   return Gated(Kind::kBeq, true, kBranch);
+    case MipsOp::kBNE:   return Gated(Kind::kBne, true, kBranch);
+    case MipsOp::kBLEZ:  return Gated(Kind::kBlez, true, kBranch);
+    case MipsOp::kBGTZ:  return Gated(Kind::kBgtz, true, kBranch);
+    case MipsOp::kJ:     return Gated(Kind::kJ, true, kBranch);
+    case MipsOp::kJAL:   return Gated(Kind::kJal, true, kBranch);
+    case MipsOp::kJALX:  return Gated(Kind::kJalx, has_mips16_, kBranch);
+    case MipsOp::kBEQL:  return Gated(Kind::kBeql, true, kBranch | kLikely);
+    case MipsOp::kBNEL:  return Gated(Kind::kBnel, true, kBranch | kLikely);
+    case MipsOp::kBLEZL: return Gated(Kind::kBlezl, true, kBranch | kLikely);
+    case MipsOp::kBGTZL: return Gated(Kind::kBgtzl, true, kBranch | kLikely);
+    case MipsOp::kCOP1:  return Gated(Kind::kUndefined, has_fpu_);
     case MipsOp::kLL:
-    case MipsOp::kSC:    return entry(Kind::kUndefined, has_llsc_);
-    case MipsOp::kADDI:  return entry(Kind::kAddi, true);
-    case MipsOp::kADDIU: return entry(Kind::kAddiu, true);
-    case MipsOp::kSLTI:  return entry(Kind::kSlti, true);
-    case MipsOp::kSLTIU: return entry(Kind::kSltiu, true);
-    case MipsOp::kANDI:  return entry(Kind::kAndi, true);
-    case MipsOp::kORI:   return entry(Kind::kOri, true);
-    case MipsOp::kXORI:  return entry(Kind::kXori, true);
-    case MipsOp::kLUI:   return entry(Kind::kLui, true);
-    case MipsOp::kLB:    return entry(Kind::kLb, true);
-    case MipsOp::kLH:    return entry(Kind::kLh, true);
-    case MipsOp::kLWL:   return entry(Kind::kLwl, true);
-    case MipsOp::kLW:    return entry(Kind::kLw, true);
-    case MipsOp::kLBU:   return entry(Kind::kLbu, true);
-    case MipsOp::kLHU:   return entry(Kind::kLhu, true);
-    case MipsOp::kLWR:   return entry(Kind::kLwr, true);
-    case MipsOp::kSB:    return entry(Kind::kSb, true);
-    case MipsOp::kSH:    return entry(Kind::kSh, true);
-    case MipsOp::kSWL:   return entry(Kind::kSwl, true);
-    case MipsOp::kSW:    return entry(Kind::kSw, true);
-    case MipsOp::kSWR:   return entry(Kind::kSwr, true);
+    case MipsOp::kLLD:
+    case MipsOp::kSC:
+    case MipsOp::kSCD:
+        return Gated(has_llsc_ ? Kind::kUndefined : Kind::kReservedInstruction, true);
+    case MipsOp::kADDI:  return Gated(Kind::kAddi, true);
+    case MipsOp::kADDIU: return Gated(Kind::kAddiu, true);
+    case MipsOp::kSLTI:  return Gated(Kind::kSlti, true);
+    case MipsOp::kSLTIU: return Gated(Kind::kSltiu, true);
+    case MipsOp::kANDI:  return Gated(Kind::kAndi, true);
+    case MipsOp::kORI:   return Gated(Kind::kOri, true);
+    case MipsOp::kXORI:  return Gated(Kind::kXori, true);
+    case MipsOp::kLUI:   return Gated(Kind::kLui, true);
+    case MipsOp::kLB:    return Gated(Kind::kLb, true);
+    case MipsOp::kLH:    return Gated(Kind::kLh, true);
+    case MipsOp::kLWL:   return Gated(Kind::kLwl, true);
+    case MipsOp::kLW:    return Gated(Kind::kLw, true);
+    case MipsOp::kLBU:   return Gated(Kind::kLbu, true);
+    case MipsOp::kLHU:   return Gated(Kind::kLhu, true);
+    case MipsOp::kLWR:   return Gated(Kind::kLwr, true);
+    case MipsOp::kSB:    return Gated(Kind::kSb, true);
+    case MipsOp::kSH:    return Gated(Kind::kSh, true);
+    case MipsOp::kSWL:   return Gated(Kind::kSwl, true);
+    case MipsOp::kSW:    return Gated(Kind::kSw, true);
+    case MipsOp::kSWR:   return Gated(Kind::kSwr, true);
     /* QEMU MIPS translate.c OPC_PREF and OPC_CACHE: "Treat as NOP."; helper_cache
        (special_helper.c): Index/Hit Invalidate "no-op". */
-    case MipsOp::kCACHE: return entry(Kind::kCache, true);
-    case MipsOp::kPREF:  return entry(Kind::kNop, has_mips4_);
-    case MipsOp::kDADDI:  return entry(Kind::kDaddi, has_64bit_);
-    case MipsOp::kDADDIU: return entry(Kind::kDaddiu, has_64bit_);
-    case MipsOp::kLWU:    return entry(Kind::kLwu, has_64bit_);
-    case MipsOp::kSDL:    return entry(Kind::kSdl, has_64bit_);
-    case MipsOp::kSDR:    return entry(Kind::kSdr, has_64bit_);
-    case MipsOp::kLDL:    return entry(Kind::kLdl, has_64bit_);
-    case MipsOp::kLDR:    return entry(Kind::kLdr, has_64bit_);
-    case MipsOp::kLD:     return entry(Kind::kLd, has_64bit_);
-    case MipsOp::kSD:     return entry(Kind::kSd, has_64bit_);
+    case MipsOp::kCACHE: return Gated(Kind::kCache, true);
+    case MipsOp::kPREF:  return Gated(Kind::kNop, has_mips4_);
+    case MipsOp::kDADDI:  return Gated(Kind::kDaddi, has_64bit_);
+    case MipsOp::kDADDIU: return Gated(Kind::kDaddiu, has_64bit_);
+    case MipsOp::kLWU:    return Gated(Kind::kLwu, has_64bit_);
+    case MipsOp::kSDL:    return Gated(Kind::kSdl, has_64bit_);
+    case MipsOp::kSDR:    return Gated(Kind::kSdr, has_64bit_);
+    case MipsOp::kLDL:    return Gated(Kind::kLdl, has_64bit_);
+    case MipsOp::kLDR:    return Gated(Kind::kLdr, has_64bit_);
+    case MipsOp::kLD:     return Gated(Kind::kLd, has_64bit_);
+    case MipsOp::kSD:     return Gated(Kind::kSd, has_64bit_);
     default:              return Entry{};
     }
 }
 
 MipsDecoder::Entry MipsDecoder::ClassifySpecial(uint32_t funct) const {
-    const auto entry = [](Kind kind, bool recognized, uint8_t flags = 0u) {
-        return Entry{recognized ? kind : Kind::kUndefined,
-                     static_cast<uint8_t>(flags | (recognized ? kRecognized : 0u))};
-    };
     switch (funct) {
-    case MipsSpecial::kSLL:     return entry(Kind::kSll, true);
-    case MipsSpecial::kSRL:     return entry(Kind::kSrl, true);
-    case MipsSpecial::kSRA:     return entry(Kind::kSra, true);
-    case MipsSpecial::kSLLV:    return entry(Kind::kSllv, true);
-    case MipsSpecial::kSRLV:    return entry(Kind::kSrlv, true);
-    case MipsSpecial::kSRAV:    return entry(Kind::kSrav, true);
-    case MipsSpecial::kJR:      return entry(Kind::kJr, true, kBranch);
-    case MipsSpecial::kJALR:    return entry(Kind::kJalr, true, kBranch);
-    case MipsSpecial::kSYSCALL: return entry(Kind::kSyscall, true);
-    case MipsSpecial::kBREAK:   return entry(Kind::kBreak, true);
-    case MipsSpecial::kSYNC:    return entry(Kind::kNop, true);
-    case MipsSpecial::kMFHI:    return entry(Kind::kMfhi, true);
-    case MipsSpecial::kMTHI:    return entry(Kind::kMthi, true);
-    case MipsSpecial::kMFLO:    return entry(Kind::kMflo, true);
-    case MipsSpecial::kMTLO:    return entry(Kind::kMtlo, true);
-    case MipsSpecial::kMULT:    return entry(Kind::kMult, true);
-    case MipsSpecial::kMULTU:   return entry(Kind::kMultu, true);
-    case MipsSpecial::kDIV:     return entry(Kind::kDiv, true);
-    case MipsSpecial::kDIVU:    return entry(Kind::kDivu, true);
-    case MipsSpecial::kADD:     return entry(Kind::kAdd, true);
-    case MipsSpecial::kADDU:    return entry(Kind::kAddu, true);
-    case MipsSpecial::kSUB:     return entry(Kind::kSub, true);
-    case MipsSpecial::kSUBU:    return entry(Kind::kSubu, true);
-    case MipsSpecial::kAND:     return entry(Kind::kAnd, true);
-    case MipsSpecial::kOR:      return entry(Kind::kOr, true);
-    case MipsSpecial::kXOR:     return entry(Kind::kXor, true);
-    case MipsSpecial::kNOR:     return entry(Kind::kNor, true);
+    case MipsSpecial::kSLL:     return Gated(Kind::kSll, true);
+    case MipsSpecial::kSRL:     return Gated(Kind::kSrl, true);
+    case MipsSpecial::kSRA:     return Gated(Kind::kSra, true);
+    case MipsSpecial::kSLLV:    return Gated(Kind::kSllv, true);
+    case MipsSpecial::kSRLV:    return Gated(Kind::kSrlv, true);
+    case MipsSpecial::kSRAV:    return Gated(Kind::kSrav, true);
+    case MipsSpecial::kJR:      return Gated(Kind::kJr, true, kBranch);
+    case MipsSpecial::kJALR:    return Gated(Kind::kJalr, true, kBranch);
+    case MipsSpecial::kSYSCALL: return Gated(Kind::kSyscall, true);
+    case MipsSpecial::kBREAK:   return Gated(Kind::kBreak, true);
+    case MipsSpecial::kTGE:     return Gated(Kind::kTge, has_traps_);
+    case MipsSpecial::kTGEU:    return Gated(Kind::kTgeu, has_traps_);
+    case MipsSpecial::kTLT:     return Gated(Kind::kTlt, has_traps_);
+    case MipsSpecial::kTLTU:    return Gated(Kind::kTltu, has_traps_);
+    case MipsSpecial::kTEQ:     return Gated(Kind::kTeq, has_traps_);
+    case MipsSpecial::kTNE:     return Gated(Kind::kTne, has_traps_);
+    case MipsSpecial::kSYNC:    return Gated(Kind::kNop, true);
+    case MipsSpecial::kMFHI:    return Gated(Kind::kMfhi, true);
+    case MipsSpecial::kMTHI:    return Gated(Kind::kMthi, true);
+    case MipsSpecial::kMFLO:    return Gated(Kind::kMflo, true);
+    case MipsSpecial::kMTLO:    return Gated(Kind::kMtlo, true);
+    case MipsSpecial::kMULT:    return Gated(Kind::kMult, true);
+    case MipsSpecial::kMULTU:   return Gated(Kind::kMultu, true);
+    case MipsSpecial::kDIV:     return Gated(Kind::kDiv, true);
+    case MipsSpecial::kDIVU:    return Gated(Kind::kDivu, true);
+    case MipsSpecial::kADD:     return Gated(Kind::kAdd, true);
+    case MipsSpecial::kADDU:    return Gated(Kind::kAddu, true);
+    case MipsSpecial::kSUB:     return Gated(Kind::kSub, true);
+    case MipsSpecial::kSUBU:    return Gated(Kind::kSubu, true);
+    case MipsSpecial::kAND:     return Gated(Kind::kAnd, true);
+    case MipsSpecial::kOR:      return Gated(Kind::kOr, true);
+    case MipsSpecial::kXOR:     return Gated(Kind::kXor, true);
+    case MipsSpecial::kNOR:     return Gated(Kind::kNor, true);
     case MipsSpecial::kMACC:
     case MipsSpecial::kDMACC:
         return has_macc_dmacc_ || has_madd16_dmadd16_ ? Entry{Kind::kUndefined, kRare} : Entry{};
-    case MipsSpecial::kSLT:     return entry(Kind::kSlt, true);
-    case MipsSpecial::kSLTU:    return entry(Kind::kSltu, true);
-    case MipsSpecial::kDADD:    return entry(Kind::kDadd, has_64bit_);
-    case MipsSpecial::kDADDU:   return entry(Kind::kDaddu, has_64bit_);
-    case MipsSpecial::kDSUB:    return entry(Kind::kDsub, has_64bit_);
-    case MipsSpecial::kDSUBU:   return entry(Kind::kDsubu, has_64bit_);
-    case MipsSpecial::kDMULT:   return entry(Kind::kDmult, has_64bit_);
-    case MipsSpecial::kDMULTU:  return entry(Kind::kDmultu, has_64bit_);
-    case MipsSpecial::kDDIV:    return entry(Kind::kDdiv, has_64bit_);
-    case MipsSpecial::kDDIVU:   return entry(Kind::kDdivu, has_64bit_);
-    case MipsSpecial::kDSLLV:   return entry(Kind::kDsllv, has_64bit_);
-    case MipsSpecial::kDSRLV:   return entry(Kind::kDsrlv, has_64bit_);
-    case MipsSpecial::kDSRAV:   return entry(Kind::kDsrav, has_64bit_);
-    case MipsSpecial::kDSLL:    return entry(Kind::kDsll, has_64bit_);
-    case MipsSpecial::kDSRL:    return entry(Kind::kDsrl, has_64bit_);
-    case MipsSpecial::kDSRA:    return entry(Kind::kDsra, has_64bit_);
-    case MipsSpecial::kDSLL32:  return entry(Kind::kDsll32, has_64bit_);
-    case MipsSpecial::kDSRL32:  return entry(Kind::kDsrl32, has_64bit_);
-    case MipsSpecial::kDSRA32:  return entry(Kind::kDsra32, has_64bit_);
-    case MipsSpecial::kMOVZ:    return entry(Kind::kMovz, has_mips4_);
-    case MipsSpecial::kMOVN:    return entry(Kind::kMovn, has_mips4_);
+    case MipsSpecial::kSLT:     return Gated(Kind::kSlt, true);
+    case MipsSpecial::kSLTU:    return Gated(Kind::kSltu, true);
+    case MipsSpecial::kDADD:    return Gated(Kind::kDadd, has_64bit_);
+    case MipsSpecial::kDADDU:   return Gated(Kind::kDaddu, has_64bit_);
+    case MipsSpecial::kDSUB:    return Gated(Kind::kDsub, has_64bit_);
+    case MipsSpecial::kDSUBU:   return Gated(Kind::kDsubu, has_64bit_);
+    case MipsSpecial::kDMULT:   return Gated(Kind::kDmult, has_64bit_);
+    case MipsSpecial::kDMULTU:  return Gated(Kind::kDmultu, has_64bit_);
+    case MipsSpecial::kDDIV:    return Gated(Kind::kDdiv, has_64bit_);
+    case MipsSpecial::kDDIVU:   return Gated(Kind::kDdivu, has_64bit_);
+    case MipsSpecial::kDSLLV:   return Gated(Kind::kDsllv, has_64bit_);
+    case MipsSpecial::kDSRLV:   return Gated(Kind::kDsrlv, has_64bit_);
+    case MipsSpecial::kDSRAV:   return Gated(Kind::kDsrav, has_64bit_);
+    case MipsSpecial::kDSLL:    return Gated(Kind::kDsll, has_64bit_);
+    case MipsSpecial::kDSRL:    return Gated(Kind::kDsrl, has_64bit_);
+    case MipsSpecial::kDSRA:    return Gated(Kind::kDsra, has_64bit_);
+    case MipsSpecial::kDSLL32:  return Gated(Kind::kDsll32, has_64bit_);
+    case MipsSpecial::kDSRL32:  return Gated(Kind::kDsrl32, has_64bit_);
+    case MipsSpecial::kDSRA32:  return Gated(Kind::kDsra32, has_64bit_);
+    case MipsSpecial::kMOVZ:    return Gated(Kind::kMovz, has_mips4_);
+    case MipsSpecial::kMOVN:    return Gated(Kind::kMovn, has_mips4_);
     default:                    return Entry{};
     }
 }
 
 MipsDecoder::Entry MipsDecoder::ClassifyRegimm(uint32_t rt) const {
     switch (rt) {
+    case MipsRegimm::kTGEI:   return Gated(Kind::kTgei, has_traps_);
+    case MipsRegimm::kTGEIU:  return Gated(Kind::kTgeiu, has_traps_);
+    case MipsRegimm::kTLTI:   return Gated(Kind::kTlti, has_traps_);
+    case MipsRegimm::kTLTIU:  return Gated(Kind::kTltiu, has_traps_);
+    case MipsRegimm::kTEQI:   return Gated(Kind::kTeqi, has_traps_);
+    case MipsRegimm::kTNEI:   return Gated(Kind::kTnei, has_traps_);
     case MipsRegimm::kBLTZ:   return Entry{Kind::kBltz, static_cast<uint8_t>(kBranch | kRecognized)};
     case MipsRegimm::kBGEZ:   return Entry{Kind::kBgez, static_cast<uint8_t>(kBranch | kRecognized)};
     case MipsRegimm::kBLTZAL: return Entry{Kind::kBltzal, static_cast<uint8_t>(kBranch | kRecognized)};

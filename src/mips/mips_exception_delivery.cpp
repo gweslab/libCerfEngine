@@ -74,6 +74,10 @@ void MipsExceptionDelivery::DeliverFetchAddressError(uint32_t va) {
     EnterException(MipsExcCode::kAdEL, false);
 }
 
+void MipsExceptionDelivery::DeliverFetchBusError() {
+    EnterException(MipsExcCode::kIBE, false);
+}
+
 void MipsExceptionDelivery::RaiseAddressError(uint32_t va, MipsAccess acc) {
     /* QEMU MIPS mips_cpu_do_unaligned_access (op_helper.c): BadVAddr
        only (no Context / EntryHi), AdES for a store else AdEL. General vector. */
@@ -100,6 +104,11 @@ void MipsExceptionDelivery::RaiseCoprocessorUnusable(uint32_t unit) {
 
 void MipsExceptionDelivery::RaiseReservedInstruction() {
     EnterException(MipsExcCode::kRI, false);
+    Unwind();
+}
+
+void MipsExceptionDelivery::RaiseBusError() {
+    EnterException(MipsExcCode::kDBE, false);
     Unwind();
 }
 
@@ -148,6 +157,11 @@ void CERFENGINE_FASTCALL MipsExceptionDelivery::CopUnusableHelper(MipsExceptionD
 
 void CERFENGINE_FASTCALL MipsExceptionDelivery::ReservedInstructionHelper(MipsExceptionDelivery* ex) {
     ex->RaiseReservedInstruction();
+}
+
+void CERFENGINE_FASTCALL MipsExceptionDelivery::TrapHelper(MipsExceptionDelivery* ex) {
+    ex->EnterException(MipsExcCode::kTr, false);
+    ex->Unwind();
 }
 
 void CERFENGINE_CDECL MipsExceptionDelivery::ArithOverflowHelper(MipsExceptionDelivery* ex,

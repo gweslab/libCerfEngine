@@ -89,6 +89,7 @@ bool ArmInterruptChannel::WaitForInterrupt() {
 }
 
 void ArmInterruptChannel::EnterIdle() {
+    idle_->NoteEntry();
     cpu_state_->idle_wait = 1u;
     std::atomic_ref<uint32_t>(cpu_state_->chain_exit_request)
         .fetch_or(kChainExitIdle, std::memory_order_acq_rel);

@@ -75,6 +75,10 @@ public:
         st->pc             = kBase;
     }
 
+    cerfengine::MipsBusAnswer MipsUnroutedAccess(uint32_t, cerfengine::MipsAccess) override {
+        return cerfengine::MipsBusAnswer::kNone;
+    }
+
     uint32_t page1_pa   = kUserPa1;
     uint32_t exceptions = 0;
 

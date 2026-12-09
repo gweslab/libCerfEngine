@@ -20,6 +20,8 @@ public:
 
     void Signal() { signal_(event_); }
 
+    void NoteEntry() { clock_->IdleEntry(); }
+
     void SetExitBit(uint32_t& word, uint32_t bit, bool requested);
 
     template <class PollFn>
