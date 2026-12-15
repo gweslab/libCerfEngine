@@ -35,6 +35,7 @@ bool IsVfp(const DecodedInsn& d) {
 }
 
 void ArmIrCoprocDataTransfer(ArmIrContext& c) {
+    if (ArmIrIwmmxtCoprocessorData(c)) return;
     if (IsVfp(*c.d)) {
         if (ArmIrCoprocessorPermissionCheck(c, false)) return;
         ArmIrCallPlan(c, ArmPlanVfpDataTransfer(*c.d, *c.block));
@@ -46,6 +47,7 @@ void ArmIrCoprocDataTransfer(ArmIrContext& c) {
 }
 
 void ArmIrCoprocDataOperation(ArmIrContext& c) {
+    if (ArmIrIwmmxtCoprocessorData(c)) return;
     if (IsVfp(*c.d)) {
         if (ArmIrCoprocessorPermissionCheck(c, false)) return;
         ArmIrCallPlan(c, ArmPlanVfpDataOperation(*c.d, *c.block));

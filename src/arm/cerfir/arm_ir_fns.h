@@ -65,6 +65,7 @@ void ArmIrArmUnimplemented(ArmIrContext& c);
 void ArmIrUnimplementedHalt(ArmIrContext& c, const void* helper, uint32_t info);
 bool ArmIrCoprocessorPermissionCheck(ArmIrContext& c, bool user_allowed);
 void ArmIrCoprocGate(ArmIrContext& c, uint32_t gate_mask);
+bool ArmIrIwmmxtCoprocessorData(ArmIrContext& c);
 bool ArmIrXscaleRegisterTransfer(ArmIrContext& c);
 bool ArmIrXscaleRegisterTransferDouble(ArmIrContext& c);
 void ArmIrUndefinedInUser(ArmIrContext& c);

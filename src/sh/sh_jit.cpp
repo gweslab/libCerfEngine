@@ -120,7 +120,7 @@ public:
     std::optional<uint8_t*> PeekGuestVa(uint32_t va) override {
         uint32_t pa = 0u;
         if (!HostPa(va, &pa)) return std::nullopt;
-        uint8_t* host = map_->PeekRead(pa);
+        uint8_t* host = map_->PeekRead(pa, Cacheability::kCached);
         if (!host) return std::nullopt;
         return host;
     }
@@ -129,7 +129,7 @@ public:
         uint32_t pa = 0u;
         if (!HostPa(va, &pa)) return nullptr;
         uint8_t* w = map_->PeekWrite(pa);
-        return w ? w : map_->PeekRead(pa);
+        return w ? w : map_->PeekRead(pa, Cacheability::kCached);
     }
 
     bool ResolveGuestVaToPa(uint32_t va, uint32_t* pa) override { return HostPa(va, pa); }

@@ -43,7 +43,7 @@ bool DramHostRegions::Validate(const std::vector<DramRegion>& dram, void* memory
 void DramHostRegions::OnReady() {
     PhysicalMap&                  map  = engine_.Get<PhysicalMap>();
     const std::vector<DramRegion> dram = engine_.Host().CachedDramRegions();
-    for (const DramRegion& r : dram) table_.Add(r, map.PeekRead(r.pa_base));
+    for (const DramRegion& r : dram) table_.Add(r, map.PeekRead(r.pa_base, Cacheability::kCached));
     span_ = Span(dram);
 }
 

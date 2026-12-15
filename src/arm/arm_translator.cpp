@@ -41,13 +41,22 @@ void ArmTranslator::NoteStore(uint8_t* host, uint32_t va, [[maybe_unused]] uint3
     }
 }
 
+template <ArmMmuAccess kAccess>
+uint8_t* ArmTranslator::ReadAs(uint32_t pa, Cacheability cacheability) {
+    if constexpr (kAccess == ArmMmuAccess::kExecute) {
+        return map_->Fetch(pa, cacheability);
+    } else {
+        return map_->Read(pa, cacheability);
+    }
+}
+
 void ArmTranslator::FillSubpage(ArmTlbUnit* unit, uint32_t p, uint32_t pa, uint8_t asid,
                                 const ArmTranslation& walk) {
-    uint8_t* const read = map_->Read(pa);
-    if (read == nullptr || !host::PhysicalSpanUniform(memory_, pa, walk.span_bytes)) return;
+    uint8_t* const read = map_->Read(pa, walk.cacheability);
+    if (read == nullptr) return;
     uint32_t access = walk.subpage_access;
     if (map_->Write(pa) != read || idle_skip_->Recording()) access &= 0x0Fu;
-    FillFastTlbSubpage(unit, p, read, pa, asid, walk.global, access);
+    FillFastTlbSubpage(unit, p, read, pa, asid, walk.global, access, walk.span_bytes);
 }
 
 template <ArmMmuAccess kAccess, bool kForceUser, bool kSpan>
@@ -63,12 +72,14 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
     if (!st.effective_control_register.bits.m) {
         constexpr bool kStores = kAccess == ArmMmuAccess::kWrite ||
                                  kAccess == ArmMmuAccess::kReadWrite;
-        uint8_t* host = kStores ? map_->Write(p) : map_->Read(p);
+        const bool cached = kAccess == ArmMmuAccess::kExecute && st.effective_control_register.bits.i;
+        uint8_t* host = kStores ? map_->Write(p) : ReadAs<kAccess>(p, cached ? Cacheability::kCached : Cacheability::kUncached);
         if (host) {
             if constexpr (kAccess == ArmMmuAccess::kExecute) {
                 last_exec_pa_      = p;
                 last_exec_tracked_ = false;
                 last_exec_global_  = false;
+                last_exec_walked_  = false;
             }
             return host;
         }
@@ -97,6 +108,7 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
                 last_exec_pa_      = pa;
                 last_exec_tracked_ = true;
                 last_exec_global_  = fast.global != 0u;
+                last_exec_walked_  = false;
             }
             NoteCodeAccess<kAccess, kSpan>(st, pa, span_bytes);
             uint8_t* const host = reinterpret_cast<uint8_t*>(
@@ -145,6 +157,7 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
             last_exec_pa_      = effective_address;
             last_exec_tracked_ = false;
             last_exec_global_  = false;
+            last_exec_walked_  = false;
         }
         if constexpr (kAccess == ArmMmuAccess::kWrite || kAccess == ArmMmuAccess::kReadWrite) {
             if (idle_skip_->Recording()) NoteStore<kSpan>(walk.host, p, span_bytes);
@@ -152,20 +165,20 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
         return walk.host;
     }
 
-    const bool uniform = walk.cacheable &&
-                         host::PhysicalSpanUniform(memory_, effective_address, walk.span_bytes);
+    const bool fillable = walk.fast_fillable;
 
     if constexpr (kAccess == ArmMmuAccess::kExecute) {
         last_exec_pa_      = effective_address;
         last_exec_tracked_ = true;
-        last_exec_global_  = uniform && walk.global;
+        last_exec_global_  = fillable && walk.global;
+        last_exec_walked_  = true;
     }
 
     if constexpr (kAccess == ArmMmuAccess::kWrite) {
         uint8_t* host_ptr = map_->Write(effective_address);
         if (host_ptr) {
             const bool recording = idle_skip_->Recording();
-            if (uniform) {
+            if (fillable) {
                 FillFastTlb(tlb_unit, p, host_ptr, effective_address,
                             current_asid, walk.global,
                             !recording, walk.span_bytes);
@@ -176,7 +189,7 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
             if (recording) NoteStore<kSpan>(host_ptr, p, span_bytes);
             return host_ptr;
         }
-        if (walk.cacheable && !map_->Read(effective_address)) {
+        if (walk.fast_fillable && !map_->Read(effective_address, Cacheability::kCached)) {
             FillFastTlbIo(tlb_unit, p, effective_address, current_asid,
                           walk.global, true, walk.span_bytes);
         }
@@ -185,9 +198,9 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
     } else {
         constexpr bool kReadWrite = kAccess == ArmMmuAccess::kReadWrite;
         const bool     recording  = kReadWrite && idle_skip_->Recording();
-        uint8_t* ram_host = kReadWrite ? map_->Write(effective_address) : map_->Read(effective_address);
+        uint8_t* ram_host = kReadWrite ? map_->Write(effective_address) : ReadAs<kAccess>(effective_address, walk.cacheability);
         if (ram_host) {
-            if (uniform) {
+            if (fillable) {
                 FillFastTlb(tlb_unit, p, ram_host, effective_address,
                             current_asid, walk.global, kReadWrite && !recording,
                             walk.span_bytes);
@@ -200,9 +213,9 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
             if (recording) idle_skip_->NoteStore(ram_host, p);
             return ram_host;
         }
-        uint8_t* flash_host = map_->Read(effective_address);
+        uint8_t* flash_host = ReadAs<kAccess>(effective_address, walk.cacheability);
         if (flash_host) {
-            if (uniform) {
+            if (fillable) {
                 FillFastTlb(tlb_unit, p, flash_host, effective_address,
                             current_asid, walk.global,
                             false, walk.span_bytes);
@@ -216,7 +229,7 @@ uint8_t* ArmTranslator::MapGuestVirtualToHost(uint32_t p, [[maybe_unused]] uint3
             }
         }
         if constexpr (kAccess != ArmMmuAccess::kExecute) {
-            if (walk.cacheable) {
+            if (walk.fast_fillable) {
                 FillFastTlbIo(tlb_unit, p, effective_address, current_asid,
                               walk.global,
                               kAccess == ArmMmuAccess::kReadWrite,
@@ -285,7 +298,7 @@ uint8_t* ArmTranslator::PeekVaToHost(uint32_t va) {
     if (!st.effective_control_register.bits.m) {
         const uint32_t pa = ArmFcseFold(va, st.fcse_fold_id);
         uint8_t* ram = map_->PeekWrite(pa);
-        return ram ? ram : map_->PeekRead(pa);
+        return ram ? ram : map_->PeekRead(pa, Cacheability::kCached);
     }
 
     if (std::optional<uint8_t*> tlb = PeekDataTlb(va)) return *tlb;
@@ -296,7 +309,7 @@ uint8_t* ArmTranslator::PeekVaToHost(uint32_t va) {
         return nullptr;
     }
     uint8_t* ram = map_->PeekWrite(pa);
-    return ram ? ram : map_->PeekRead(pa);
+    return ram ? ram : map_->PeekRead(pa, Cacheability::kCached);
 }
 
 bool ArmTranslator::PeekVaToPa(uint32_t va, uint32_t* pa) {

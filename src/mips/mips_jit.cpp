@@ -201,28 +201,31 @@ void MipsJit::SetDmaRegion(uint32_t pa, uint32_t size) {
 }
 
 std::optional<uint8_t*> MipsJit::PeekGuestVa(uint32_t va) {
-    uint32_t pa = 0;
-    if (mmu_->Translate<kBlockPrivileged>(cpu_state_, va, MipsAccess::kRead, &pa) !=
+    uint32_t     pa           = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
+    if (mmu_->Translate<kBlockPrivileged>(cpu_state_, va, MipsAccess::kRead, &pa, &cacheability) !=
         MipsTlbResult::kMatch) {
         return std::nullopt;
     }
-    uint8_t* host = map_->PeekRead(pa);
+    uint8_t* host = map_->PeekRead(pa, Cacheability::kCached);
     if (!host) return std::nullopt;
     return host;
 }
 
 uint8_t* MipsJit::ResolveGuestVaToHost(uint32_t va) {
-    uint32_t pa = 0;
-    if (mmu_->Translate<kBlockPrivileged>(cpu_state_, va, MipsAccess::kRead, &pa) !=
+    uint32_t     pa           = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
+    if (mmu_->Translate<kBlockPrivileged>(cpu_state_, va, MipsAccess::kRead, &pa, &cacheability) !=
         MipsTlbResult::kMatch) {
         return nullptr;
     }
     uint8_t* w = map_->PeekWrite(pa);
-    return w ? w : map_->PeekRead(pa);
+    return w ? w : map_->PeekRead(pa, Cacheability::kCached);
 }
 
 bool MipsJit::ResolveGuestVaToPa(uint32_t va, uint32_t* pa) {
-    return mmu_->Translate<kBlockPrivileged>(cpu_state_, va, MipsAccess::kRead, pa) ==
+    Cacheability cacheability = Cacheability::kUnmodeled;
+    return mmu_->Translate<kBlockPrivileged>(cpu_state_, va, MipsAccess::kRead, pa, &cacheability) ==
            MipsTlbResult::kMatch;
 }
 

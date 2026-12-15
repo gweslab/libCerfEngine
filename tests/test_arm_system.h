@@ -114,8 +114,8 @@ private:
         t.mapped         = true;
         t.pa             = MappedPa(mva);
         t.global         = pages_global_;
-        t.cacheable      = (subpage_access_ & whole) == whole;
-        t.subpage_access = t.cacheable ? 0u : subpage_access_;
+        t.fast_fillable  = (subpage_access_ & whole) == whole;
+        t.subpage_access = t.fast_fillable ? 0u : subpage_access_;
         return t;
     }
 

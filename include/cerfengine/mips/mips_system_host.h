@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "../cacheability.h"
 #include "../calling_convention.h"
 
 namespace cerfengine {
@@ -24,7 +25,7 @@ class MipsTlbContext;
 
 using MipsMapAddressFn  = MipsTlbResult (CERFENGINE_FASTCALL*)(void* context, MipsCpuState* st,
                                                                uint32_t va, MipsAccess acc,
-                                                               uint32_t* pa);
+                                                               uint32_t* pa, Cacheability* cacheability);
 using MipsPageGlobalFn  = bool (CERFENGINE_FASTCALL*)(void* context, MipsCpuState* st,
                                                       uint32_t va);
 using MipsTlbOpFn       = void (CERFENGINE_FASTCALL*)(void* context, MipsTlbContext& tlb);

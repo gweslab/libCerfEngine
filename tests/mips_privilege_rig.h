@@ -96,7 +96,9 @@ private:
     static PrivilegeSystem* Self(void* context) { return static_cast<PrivilegeSystem*>(context); }
 
     static cerfengine::MipsTlbResult CERFENGINE_FASTCALL MapAddress(
-        void*, cerfengine::MipsCpuState*, uint32_t va, cerfengine::MipsAccess, uint32_t* pa) {
+        void*, cerfengine::MipsCpuState*, uint32_t va, cerfengine::MipsAccess, uint32_t* pa,
+        cerfengine::Cacheability* cacheability) {
+        *cacheability = cerfengine::Cacheability::kCached;
         if ((va & ~0xFFFu) == kUserPage) {
             *pa = kUserPa | (va & 0xFFFu);
             return cerfengine::MipsTlbResult::kMatch;

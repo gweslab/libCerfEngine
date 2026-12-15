@@ -59,6 +59,8 @@ ArmCallPlan ArmPlanNeonVdupScalar(const DecodedInsn& d, const BlockContext& ctx)
 ArmCallPlan ArmPlanNeonVdupCore(const DecodedInsn& d, const BlockContext& ctx);
 ArmCallPlan ArmPlanNeonCoreToScalar(const DecodedInsn& d, const BlockContext& ctx);
 ArmCallPlan ArmPlanNeonScalarToCore(const DecodedInsn& d, const BlockContext& ctx);
+ArmCallPlan ArmPlanIwmmxtOperation(const DecodedInsn& d, const BlockContext& ctx);
+ArmCallPlan ArmPlanIwmmxtTransfer(const DecodedInsn& d, const BlockContext& ctx);
 ArmCallPlan ArmPlanVfpDataOperation(const DecodedInsn& d, const BlockContext& ctx);
 ArmCallPlan ArmPlanVfpDataTransfer(const DecodedInsn& d, const BlockContext& ctx);
 

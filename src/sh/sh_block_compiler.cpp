@@ -83,8 +83,9 @@ bool ShBlockCompiler::MapTail(uint32_t pc, uint32_t page_end, uint32_t count, bo
     const bool    first       = count == 0u || (count == 1u && must_follow);
     ShTranslation tail{};
     if (TranslateFetch(page_end, first && !rte_slot, pc, &tail)) {
-        tail_split_   = page_end - pc;
-        tail_page_pa_ = tail.pa;
+        tail_split_        = page_end - pc;
+        tail_page_pa_      = tail.pa;
+        tail_cacheability_ = tail.cacheability;
         return true;
     }
     if (rte_slot) {
@@ -97,8 +98,9 @@ bool ShBlockCompiler::MapTail(uint32_t pc, uint32_t page_end, uint32_t count, bo
 }
 
 uint16_t ShBlockCompiler::FetchHalf(uint32_t va, uint32_t pc, uint32_t phys_start, uint32_t page_end) {
-    const uint32_t pa   = va < page_end ? phys_start + (va - pc) : tail_page_pa_ + (va - page_end);
-    const uint8_t* host = map_->PeekRead(pa);
+    const bool     head = va < page_end;
+    const uint32_t pa   = head ? phys_start + (va - pc) : tail_page_pa_ + (va - page_end);
+    const uint8_t* host = map_->PeekFetch(pa, head ? head_cacheability_ : tail_cacheability_);
     if (!host) {
         engine_.Halt(HaltReason::kUnmappedPhysical,
                      "ShBlockCompiler: instruction fetch at PC 0x%08X reads PA 0x%08X, which no memory backs", va,
@@ -183,6 +185,7 @@ void* ShBlockCompiler::Compile(uint32_t pc) {
     }
 
     const uint64_t start_ns = report_compiles_ ? SteadyClockNs() : 0u;
+    head_cacheability_      = start.cacheability;
     const uint32_t count    = DecodeBlock(pc, phys_start);
     if (count == 0u) return nullptr;
     const ShDecodedInsn& last = insns_[count - 1u];

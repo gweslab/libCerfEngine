@@ -17,9 +17,12 @@ struct DramRegion {
 enum class LogChannel : uint32_t { kJit, kCaution };
 
 struct BlockCompileStats {
-    uint32_t guest_insns;
-    uint32_t host_bytes;
-    uint64_t compile_ns;
+    uint32_t       guest_insns = 0;
+    uint32_t       host_bytes  = 0;
+    uint64_t       compile_ns  = 0;
+    const uint8_t* host_code   = nullptr;
+    uint32_t       guest_pc    = 0;
+    uint32_t       guest_pa    = 0;
 };
 
 class EngineHost {

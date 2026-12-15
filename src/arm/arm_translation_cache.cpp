@@ -8,6 +8,8 @@
 #include <cerfengine/arm/arm_cpu.h>
 #include <cerfengine/arm/arm_mmu.h>
 #include <cerfengine/arm/arm_mmu_state.h>
+#include <cerfengine/byte_order.h>
+#include <cerfengine/physical_map.h>
 #include "../host_platform.h"
 #include "arm_tlb_ops.h"
 
@@ -22,8 +24,10 @@ void ArmTranslationCache::PendFlush() {
 }
 
 void ArmTranslationCache::OnReady() {
-    mmu_       = &engine_.Get<ArmMmu>();
-    cpu_state_ = engine_.Get<ArmCpu>().State();
+    mmu_          = &engine_.Get<ArmMmu>();
+    cpu_state_    = engine_.Get<ArmCpu>().State();
+    fetch_tables_ = engine_.GetSetup().arm_fetch_tables;
+    map_          = &engine_.Get<PhysicalMap>();
     mmu_->BindTranslationCache(this);
 
     arena_.Initialize(engine_);
@@ -60,6 +64,42 @@ void ArmTranslationCache::Flush() {
 
 void ArmTranslationCache::ContextSwitchFlush() {
     InvalidateVaCachesAll();
+}
+
+void ArmTranslationCache::NoteFetch(bool thumb, uint32_t folded_pc, const JitBlock* blk, bool walked) {
+    const uint32_t  index = IsaBlockSpace::JumpCacheIndex(folded_pc);
+    ArmFetchTables& fetch = fetch_[thumb][index];
+    fetch_stamp_[thumb][index] = Space(thumb).jump_cache_stamp[index];
+    fetch_valid_[thumb][index] = walked && blk->index_split == 0u &&
+                                 host::ArmReadFetchTables(fetch_tables_, folded_pc, &fetch) &&
+                                 TableWordHolds(fetch.l1_pa, fetch.l1_word) &&
+                                 (!fetch.walks_l2 || TableWordHolds(fetch.l2_pa, fetch.l2_word));
+}
+
+bool ArmTranslationCache::TableWordHolds(uint32_t pa, uint32_t word) {
+    const uint8_t* host = map_->Read(pa, Cacheability::kCached);
+    return host != nullptr && le::U32(host) == word;
+}
+
+bool ArmTranslationCache::FetchHolds(const ArmFetchTables& fetch, const ArmTranslationRegisters& registers) {
+    return fetch.registers.ttbr0 == registers.ttbr0 && fetch.registers.ttbr1 == registers.ttbr1 &&
+           fetch.registers.ttbcr == registers.ttbcr &&
+           ArmDomainAccess(registers.dacr, fetch.domain) == ArmDomainAccess(fetch.registers.dacr, fetch.domain) &&
+           TableWordHolds(fetch.l1_pa, fetch.l1_word) &&
+           (!fetch.walks_l2 || TableWordHolds(fetch.l2_pa, fetch.l2_word));
+}
+
+void ArmTranslationCache::RetainUnchangedFetches() {
+    ArmTranslationRegisters registers{};
+    host::ArmReadTranslationRegisters(fetch_tables_, &registers);
+    for (uint32_t thumb = 0; thumb < 2u; ++thumb) {
+        IsaBlockSpace& space = Space(thumb != 0u);
+        const bool retained = space.JumpCacheRetain([&](uint32_t index) {
+            return fetch_valid_[thumb][index] && fetch_stamp_[thumb][index] == space.jump_cache_stamp[index] &&
+                   FetchHolds(fetch_[thumb][index], registers);
+        });
+        if (!retained) space.JumpCacheFlush();
+    }
 }
 
 void ArmTranslationCache::InvalidateVaCachesRange(uint32_t folded_va,
@@ -106,7 +146,7 @@ void CERFENGINE_FASTCALL ArmTranslationCache::InvalidateDirtyCodePagesHelper(
 void CERFENGINE_FASTCALL ArmTranslationCache::ItlbInvalidateAllHelper(
     ArmTranslationCache* tc) {
     tc->mmu_->InvalidateInstructionTlbs();
-    tc->InvalidateVaCachesAll();
+    tc->RetainUnchangedFetches();
 }
 
 void CERFENGINE_FASTCALL ArmTranslationCache::DtlbInvalidateAllHelper(
@@ -128,7 +168,7 @@ ArmTlbInvalidation ArmTranslationCache::InvalidateTlbsByVa(ArmTlbUnit (&units)[k
 void CERFENGINE_FASTCALL ArmTranslationCache::UtlbInvalidateAllHelper(
     ArmTranslationCache* tc) {
     tc->mmu_->InvalidateAllTlbs();
-    tc->InvalidateVaCachesAll();
+    tc->RetainUnchangedFetches();
 }
 
 void CERFENGINE_FASTCALL ArmTranslationCache::ItlbInvalidateMvaHelper(

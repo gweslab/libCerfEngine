@@ -38,6 +38,7 @@ public:
 
 private:
     enum class Phase : uint8_t { kOff, kProbe, kRecord };
+    enum class SkipResult : uint8_t { kSkipped, kNoRoom, kDeviceTooSoon };
 
     struct LoggedWord {
         const uint8_t* word  = nullptr;
@@ -55,6 +56,7 @@ private:
 
     static constexpr size_t   kArchBytes          = offsetof(ArmCpuState, guest_cycle_counter);
     static constexpr uint32_t kMaxIterationCycles = 1u << 12;
+    static constexpr uint32_t kMinDeviceSkipCycles = kMaxIterationCycles;
     static constexpr uint32_t kMaxWatchCycles     = 1u << 14;
     static constexpr uint32_t kMinBackoffCycles   = 1u << 15;
     static constexpr uint32_t kMaxBackoffCycles   = 1u << 24;
@@ -70,7 +72,7 @@ private:
     void StartRecord(uint32_t cycle);
     void Mismatch(uint32_t cycle);
     void Fail(uint32_t cycle);
-    bool Skip(uint32_t cycle);
+    SkipResult Skip(uint32_t cycle);
     void SetScanExit(bool on);
     void ClearWritable();
     void RestoreWritable();

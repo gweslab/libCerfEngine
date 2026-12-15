@@ -1,5 +1,6 @@
 #pragma once
 
+#include "arm_coprocessor_memory.h"
 #include "arm_cpu_state_service.h"
 
 #include <cerfengine/calling_convention.h>
@@ -9,9 +10,7 @@
 
 namespace cerfengine {
 
-class ArmInterruptChannel;
 class ArmMmu;
-class ArmRoutedAccess;
 
 class ArmVfpMemory : public ArmCpuStateService {
 public:
@@ -49,9 +48,8 @@ public:
                                                                 uint32_t flags);
 
 private:
-    ArmMmu*              mmu_     = nullptr;
-    ArmInterruptChannel* channel_ = nullptr;
-    ArmRoutedAccess*     routed_  = nullptr;
+    ArmMmu*               mmu_    = nullptr;
+    ArmCoprocessorMemory* memory_ = nullptr;
 };
 
 }

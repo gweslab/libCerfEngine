@@ -5,10 +5,38 @@
 
 namespace cerfengine {
 
+namespace {
+
+bool AnyFilledSet(const ArmTlbUnit* unit) {
+    for (uint32_t word : unit->filled_sets) {
+        if (word != 0u) return true;
+    }
+    return false;
+}
+
+void ClearFilledSets(ArmTlbUnit* unit) {
+    for (uint32_t w = 0; w < kArmTlbSetWords; ++w) {
+        uint32_t bits = unit->filled_sets[w];
+        unit->filled_sets[w] = 0u;
+        while (bits != 0u) {
+            const uint32_t set = (w << 5) + static_cast<uint32_t>(std::countr_zero(bits));
+            std::memset(&unit->entries[set * kArmTlbWays], 0xFF, kArmTlbWays * sizeof(ArmTlbEntry));
+            bits &= bits - 1u;
+        }
+    }
+}
+
+}
+
 void ArmTlbFlushAll(ArmTlbUnit* unit) {
-    if (unit->dirty == 0u) return;
-    unit->dirty = 0u;
-    std::memset(unit->entries, 0xFF, sizeof(unit->entries));
+    if (unit->whole_unit_live != 0u) {
+        unit->whole_unit_live = 0u;
+        std::memset(unit->entries, 0xFF, sizeof(unit->entries));
+        std::memset(unit->filled_sets, 0, sizeof(unit->filled_sets));
+    } else {
+        if (!AnyFilledSet(unit)) return;
+        ClearFilledSets(unit);
+    }
     ArmTlbSpanTracker* tracker = unit->span_tracker;
     if (!tracker) return;
     for (uint16_t region : tracker->active_regions) {
@@ -80,7 +108,7 @@ ArmTlbEntry& PrepareInsert(ArmTlbUnit* unit, uint32_t base) {
 void FillTagged(ArmTlbUnit* unit, uint32_t folded_va, uint32_t tag, uintptr_t va_addend,
                 uint32_t pa, uint8_t asid, bool global, bool writable, uint32_t span_bytes) {
     const uint32_t base = ArmTlbSetBase(folded_va);
-    unit->dirty         = 1u;
+    ArmTlbNoteFilledSet(unit, base);
     ArmTlbEntry* e = nullptr;
     for (uint32_t w = 0; w < kArmTlbWays; ++w) {
         ArmTlbEntry& c = unit->entries[base + w];
@@ -153,7 +181,7 @@ ArmTlbInvalidation ArmTlbInvalidateByVa(ArmTlbUnit* unit,
 }
 
 void ArmTlbInvalidateByPa(ArmTlbUnit* unit, uint32_t pa, uint32_t bytes) {
-    if (unit->dirty == 0u || bytes == 0u) return;
+    if (bytes == 0u || (unit->whole_unit_live == 0u && !AnyFilledSet(unit))) return;
     const uint64_t end = uint64_t(pa) + bytes;
     for (uint32_t slot = 0; slot < kArmTlbSets * kArmTlbWays; ++slot) {
         ArmTlbEntry& entry = unit->entries[slot];
@@ -181,7 +209,8 @@ void FillFastTlbIo(ArmTlbUnit* unit, uint32_t folded_va, uint32_t pa,
 }
 
 void FillFastTlbSubpage(ArmTlbUnit* unit, uint32_t folded_va, uint8_t* host,
-                        uint32_t pa, uint8_t asid, bool global, uint32_t access) {
+                        uint32_t pa, uint8_t asid, bool global, uint32_t access,
+                        uint32_t span_bytes) {
     const uint32_t page = folded_va & kArmTlbPageMask;
     const uint32_t base = ArmTlbSetBase(folded_va);
     for (uint32_t w = 0; w < kArmTlbWays; ++w) {
@@ -195,7 +224,7 @@ void FillFastTlbSubpage(ArmTlbUnit* unit, uint32_t folded_va, uint8_t* host,
     }
     const uint32_t tag = page | kArmTlbSubpageTagBit | ((access & 0xFFu) << kArmTlbSubpageAccessShift);
     FillTagged(unit, folded_va, tag, reinterpret_cast<uintptr_t>(host) - folded_va, pa, asid,
-               global, false, 0x1000u);
+               global, false, span_bytes);
 }
 
 }

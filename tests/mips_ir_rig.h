@@ -112,7 +112,7 @@ private:
     static MipsIrTestSystem* Self(void* context) { return static_cast<MipsIrTestSystem*>(context); }
 
     static cerfengine::MipsTlbResult CERFENGINE_FASTCALL MapAddress(
-        void*, cerfengine::MipsCpuState*, uint32_t, cerfengine::MipsAccess, uint32_t*) {
+        void*, cerfengine::MipsCpuState*, uint32_t, cerfengine::MipsAccess, uint32_t*, cerfengine::Cacheability*) {
         return cerfengine::MipsTlbResult::kNoMatch;
     }
     static bool CERFENGINE_FASTCALL PageGlobal(void*, cerfengine::MipsCpuState*, uint32_t va) {

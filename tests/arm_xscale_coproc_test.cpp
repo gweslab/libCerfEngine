@@ -17,6 +17,33 @@ uint32_t Mia(uint32_t op, uint32_t rm, uint32_t rs) { return 0xEE200010u | (op <
 uint32_t Tmcr(uint32_t wc, uint32_t rd) { return 0xEE000110u | (wc << 16) | (rd << 12); }
 uint32_t Tmrc(uint32_t rd, uint32_t wc) { return 0xEE100110u | (wc << 16) | (rd << 12); }
 
+uint32_t FlagTransfer(uint32_t opc2, uint32_t size, uint32_t lane) {
+    return 0xEE13F110u | (size << 22) | (opc2 << 5) | lane;
+}
+
+uint32_t ExtractShift(uint32_t size, uint32_t lane) {
+    if (size == 0u) return lane << 2;
+    if (size == 1u) return (lane << 3) + 4u;
+    return (lane << 4) + 12u;
+}
+
+uint32_t FlagReference(uint32_t casf, uint32_t size, bool all) {
+    static constexpr uint32_t kSteps[] = {7u, 3u, 1u};
+    static constexpr uint32_t kShift[] = {4u, 8u, 16u};
+    uint32_t result  = casf;
+    uint32_t shifted = casf;
+    for (uint32_t i = 0u; i < kSteps[size]; ++i) {
+        shifted <<= kShift[size];
+        result = all ? (result & shifted) : (result | shifted);
+    }
+    return result >> 28;
+}
+
+uint32_t Nzcv(const cerfengine::ArmCpuState& s) {
+    return (static_cast<uint32_t>(s.nf) << 3) | (static_cast<uint32_t>(s.zf) << 2) |
+           (static_cast<uint32_t>(s.cf) << 1) | static_cast<uint32_t>(s.vf);
+}
+
 int64_t Half(uint32_t v, bool top) { return static_cast<int16_t>(top ? v >> 16 : v & 0xFFFFu); }
 
 uint64_t MiaReference(uint64_t acc, uint32_t op, uint32_t rm, uint32_t rs) {
@@ -48,8 +75,8 @@ cerfengine::ArmCpuState RunBoth(Lanes& lanes, const std::vector<uint32_t>& body,
         if (status[r] == RunStatus::kHalted) rigs[r]->Restart();
     }
     if (status[0] != want || status[1] != want) {
-        TestFail("status %d/%d, want %d", static_cast<int>(status[0]), static_cast<int>(status[1]),
-                 static_cast<int>(want));
+        TestFail("status %d/%d, want %d (%s / %s)", static_cast<int>(status[0]), static_cast<int>(status[1]),
+                 static_cast<int>(want), rigs[0]->Engine().LastHalt().detail, rigs[1]->Engine().LastHalt().detail);
     }
     if (want != RunStatus::kHalted && !RigSameState(rigs[0]->State(), rigs[1]->State())) {
         TestFail("verify modes differ");
@@ -134,10 +161,36 @@ void TestIwmmxt() {
     Expect(c.xscale_cp1[2], 0xF0u, "TMCR wCSSF clears the written bits");
     Expect(c.xscale_cp1[0], 0x0u, "TMCR wCID is ignored");
 
+    static constexpr uint32_t kCasf[] = {0xF0F0F0F0u, 0x8F4F2F1Fu, 0x12345678u, 0xFFFFFFFFu, 0x0u};
+    for (uint32_t casf : kCasf) {
+        for (uint32_t size = 0u; size < 3u; ++size) {
+            cerfengine::ArmCpuState fl{};
+            fl.xscale_cp1[3] = casf;
+            const cerfengine::ArmCpuState& t =
+                RunBoth(lanes, {FlagTransfer(1u, size, 0u)}, fl, RunStatus::kRunning);
+            Expect(Nzcv(t), FlagReference(casf, size, true), "TANDC");
+            const cerfengine::ArmCpuState& o =
+                RunBoth(lanes, {FlagTransfer(2u, size, 0u)}, fl, RunStatus::kRunning);
+            Expect(Nzcv(o), FlagReference(casf, size, false), "TORC");
+            for (uint32_t lane = 0u; lane < (8u >> size); ++lane) {
+                const cerfengine::ArmCpuState& e =
+                    RunBoth(lanes, {FlagTransfer(3u, size, lane)}, fl, RunStatus::kRunning);
+                Expect(Nzcv(e), (casf >> ExtractShift(size, lane)) & 0xFu, "TEXTRC");
+            }
+        }
+    }
+    cerfengine::ArmCpuState block{};
+    block.gprs[0]       = 0x100u;
+    block.xscale_cp1[3] = 0x40404040u;
+    const cerfengine::ArmCpuState& g =
+        RunBoth(lanes, {0xEDD00100u, 0xEE3EE00Eu, 0xE3A00000u, 0xEE2001E4u, 0xEE53F130u, 0x01E00000u}, block,
+                RunStatus::kRunning);
+    Expect(g.gprs[0], g.zf != 0u ? 0xFFFFFFFFu : 0x0u, "TANDCH then a conditional MVN");
+
     const cerfengine::ArmCpuState& und = RunBoth(lanes, {Tmcr(5, 0)}, in, RunStatus::kRunning);
     Expect(und.cpsr.bits.mode, cerfengine::ArmMode::kUndefined, "TMCR to a reserved wCx");
     RunBoth(lanes, {Tmcrr(0, 0, 1) | (1u << 4)}, in, RunStatus::kHalted);
-    std::printf("iwmmxt: TMCR/TMRC/TMCRR/TMRRC agree with the reference\n");
+    std::printf("iwmmxt: TMCR/TMRC/TMCRR/TMRRC/TANDC/TORC/TEXTRC agree with the reference\n");
 }
 
 }

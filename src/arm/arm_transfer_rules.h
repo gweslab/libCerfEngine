@@ -60,7 +60,7 @@ CERFENGINE_FORCEINLINE bool ArmExtensionUnpredictable(const DecodedInsn& d, cons
         }
     } else {
         u = u || d.rd == ArmGpr::kR15;
-        if (wback) u = u || d.rn == ArmGpr::kR15 || d.rn == d.rd;
+        if (wback) u = u || d.rn == ArmGpr::kR15 || (d.rn == d.rd && d.l != 0u);
         if (!imm_form) u = u || d.rm == ArmGpr::kR15;
     }
     if (!imm_form && wback && !f.arch_v6 && !f.arch_v7) u = u || d.rm == d.rn;
@@ -76,7 +76,7 @@ CERFENGINE_FORCEINLINE bool ArmSingleTransferUnpredictable(const DecodedInsn& d,
     const bool wback = d.p == 0u || d.w != 0u;
     if (d.unpriv != 0u && load && d.rd == ArmGpr::kR15) return true;
     if (d.s != 0u && d.rd == ArmGpr::kR15) return true;
-    if (wback && (d.rn == ArmGpr::kR15 || d.rn == d.rd)) return true;
+    if (wback && (d.rn == ArmGpr::kR15 || (d.rn == d.rd && load))) return true;
     if (d.n == 0u) {
         if (d.rm == ArmGpr::kR15) return true;
         if (wback && !f.arch_v6 && !f.arch_v7 && d.rm == d.rn) return true;

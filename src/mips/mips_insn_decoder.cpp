@@ -35,10 +35,11 @@ void MipsInsnDecoder::OnReady() {
 CERFENGINE_NOINLINE bool MipsInsnDecoder::FetchPageOf(MipsBlockContext* ctx, uint32_t va,
                                                       uint32_t page_mask, bool record_fault,
                                                       FetchPage& page) {
-    const uint32_t      offset = va & page_mask;
-    uint32_t            frame  = 0;
+    const uint32_t      offset   = va & page_mask;
+    uint32_t            frame    = 0;
+    Cacheability        cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult res =
-        mmu_->TranslateAs(ctx->privilege, cpu_state_, va, MipsAccess::kFetch, &frame);
+        mmu_->TranslateAs(ctx->privilege, cpu_state_, va, MipsAccess::kFetch, &frame, &cacheability);
     if (res != MipsTlbResult::kMatch) {
         if (record_fault) {
             ctx->fetch_fault_pending = 1;
@@ -47,7 +48,7 @@ CERFENGINE_NOINLINE bool MipsInsnDecoder::FetchPageOf(MipsBlockContext* ctx, uin
         }
         return false;
     }
-    uint8_t* const mapped = map_->Read(frame);
+    uint8_t* const mapped = map_->Fetch(frame, cacheability);
     if (mapped == nullptr) {
         ctx->fetch_unbacked_va = va;
         ctx->fetch_unbacked_pa = frame;

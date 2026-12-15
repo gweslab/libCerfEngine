@@ -90,8 +90,10 @@ bool MipsBlockCompiler::TailStillMapped(const JitBlock* blk, uint32_t privilege)
     if (blk->index_split == 0u) {
         return true;
     }
-    uint32_t pa = 0;
-    return mmu_->TranslateAs(privilege, cpu_state_, blk->guest_start + blk->index_split, MipsAccess::kFetch, &pa) ==
+    uint32_t     pa           = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
+    return mmu_->TranslateAs(privilege, cpu_state_, blk->guest_start + blk->index_split, MipsAccess::kFetch, &pa,
+                             &cacheability) ==
                MipsTlbResult::kMatch &&
            pa == blk->phys_split;
 }
@@ -106,9 +108,10 @@ bool MipsBlockCompiler::TranslateEntry(uint32_t guest_pc, uint32_t privilege,
         return false;
     }
 
-    uint32_t pa0 = 0;
+    uint32_t     pa0          = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult fr =
-        mmu_->TranslateAs(privilege, cpu_state_, guest_pc, MipsAccess::kFetch, &pa0);
+        mmu_->TranslateAs(privilege, cpu_state_, guest_pc, MipsAccess::kFetch, &pa0, &cacheability);
     if (fr != MipsTlbResult::kMatch) {
         exceptions_->DeliverFetchTlbException(guest_pc, fr);
         return false;

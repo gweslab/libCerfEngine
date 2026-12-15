@@ -112,9 +112,10 @@ void CERFENGINE_FASTCALL MipsMemoryAccess::StoreWordHelper(uint32_t va, uint32_t
     if (va & 3u) {
         mem->exceptions_->RaiseAddressError(va, MipsAccess::kWrite);
     }
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kWrite, r);
     }
@@ -131,9 +132,10 @@ void CERFENGINE_FASTCALL MipsMemoryAccess::StoreHalfHelper(uint32_t va, uint32_t
     if (va & 1u) {
         mem->exceptions_->RaiseAddressError(va, MipsAccess::kWrite);
     }
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kWrite, r);
     }
@@ -157,13 +159,14 @@ uint32_t CERFENGINE_FASTCALL MipsMemoryAccess::LoadWordHelper(uint32_t va, MipsM
     if (va & 3u) {
         mem->exceptions_->RaiseAddressError(va, MipsAccess::kRead);
     }
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kRead, r);
     }
-    if (const uint8_t* host = mem->map_->Read(pa)) {
+    if (const uint8_t* host = mem->map_->Read(pa, cacheability)) {
         return le::U32(host);
     }
     return static_cast<uint32_t>(
@@ -172,13 +175,14 @@ uint32_t CERFENGINE_FASTCALL MipsMemoryAccess::LoadWordHelper(uint32_t va, MipsM
 
 template <uint32_t kPrivilege>
 uint32_t CERFENGINE_FASTCALL MipsMemoryAccess::LoadByteHelper(uint32_t va, MipsMemoryAccess* mem) {
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kRead, r);
     }
-    if (const uint8_t* host = mem->map_->Read(pa)) {
+    if (const uint8_t* host = mem->map_->Read(pa, cacheability)) {
         return *host;
     }
     return static_cast<uint8_t>(
@@ -190,13 +194,14 @@ uint32_t CERFENGINE_FASTCALL MipsMemoryAccess::LoadHalfHelper(uint32_t va, MipsM
     if (va & 1u) {
         mem->exceptions_->RaiseAddressError(va, MipsAccess::kRead);
     }
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kRead, r);
     }
-    if (const uint8_t* host = mem->map_->Read(pa)) {
+    if (const uint8_t* host = mem->map_->Read(pa, cacheability)) {
         return le::U16(host);
     }
     return static_cast<uint16_t>(
@@ -208,13 +213,14 @@ uint64_t CERFENGINE_FASTCALL MipsMemoryAccess::LoadDwordHelper(uint32_t va, Mips
     if (va & 7u) {
         mem->exceptions_->RaiseAddressError(va, MipsAccess::kRead);
     }
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kRead, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kRead, r);
     }
-    if (const uint8_t* host = mem->map_->Read(pa)) {
+    if (const uint8_t* host = mem->map_->Read(pa, cacheability)) {
         return le::U64(host);
     }
     return mem->MmioRead<MmioWidth::kDword>(va, pa, "MipsMemoryAccess::LoadDwordHelper");
@@ -223,9 +229,10 @@ uint64_t CERFENGINE_FASTCALL MipsMemoryAccess::LoadDwordHelper(uint32_t va, Mips
 template <uint32_t kPrivilege>
 void MipsMemoryAccess::StoreByteXlate(MipsMemoryAccess* mem, uint32_t va, uint8_t value,
                             const char* who) {
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kWrite, r);
     }
@@ -352,9 +359,10 @@ void CERFENGINE_FASTCALL MipsMemoryAccess::StoreDwordHelper(uint32_t va, uint32_
     if (va & 7u) {
         mem->exceptions_->RaiseAddressError(va, MipsAccess::kWrite);
     }
-    uint32_t pa = 0;
+    uint32_t pa       = 0;
+    Cacheability cacheability = Cacheability::kUnmodeled;
     const MipsTlbResult r =
-        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa);
+        mem->mmu_->Translate<kPrivilege>(mem->cpu_state_, va, MipsAccess::kWrite, &pa, &cacheability);
     if (r != MipsTlbResult::kMatch) {
         mem->exceptions_->RaiseTlbException(va, MipsAccess::kWrite, r);
     }

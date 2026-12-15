@@ -196,12 +196,6 @@ public:
         return self->Backing(pa);
     }
 
-    static bool PhysicalSpanUniform(void* context, uint32_t pa, uint32_t span) {
-        const TestHost* self = static_cast<TestHost*>(context);
-        return pa >= self->ram_base_ && span <= self->ram_.size() &&
-               pa - self->ram_base_ <= self->ram_.size() - span;
-    }
-
     static uint64_t MmioReadDword(void* context, uint32_t pa) {
         auto* self = static_cast<TestHost*>(context);
         if (!self->mmio_log_mode_) TestFail("unexpected 64-bit MMIO read at PA 0x%08X", pa);

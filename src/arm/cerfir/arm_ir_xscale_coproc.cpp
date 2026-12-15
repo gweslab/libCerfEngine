@@ -3,8 +3,11 @@
 #include <cerfengine/arm/cpu_state.h>
 #include <cerfengine/engine_setup.h>
 
+#include "../arm_call_plan.h"
 #include "../arm_emit_services.h"
+#include "../arm_iwmmxt.h"
 #include "../arm_unimplemented_halt.h"
+#include "../plan/plan_fns.h"
 #include "arm_ir_fns.h"
 
 namespace cerfengine {
@@ -17,12 +20,8 @@ using cerfir::Type;
 
 constexpr uint32_t kWcid  = 0u;
 constexpr uint32_t kWcon  = 1u;
-constexpr uint32_t kWcssf = 2u;
 constexpr uint32_t kWcasf = 3u;
-constexpr uint32_t kWcgr0 = 8u;
-constexpr uint32_t kWcgr3 = 11u;
 
-constexpr uint32_t kWconCup = 1u << 0;
 constexpr uint32_t kWconMup = 1u << 1;
 
 constexpr uint32_t kAccumulatorHighMask = 0xFFu;
@@ -66,28 +65,13 @@ bool UsesPc(const DecodedInsn& d) { return d.crd == ArmGpr::kR15 || d.rn == ArmG
 
 void IwmmxtControlWrite(ArmIrContext& c) {
     const DecodedInsn& d = *c.d;
-    cerfir::Builder&   b = *c.b;
-    switch (d.crn) {
-    case kWcid:
-    case kWcasf:
-        return;
-    case kWcon: {
-        const Ref set = b.Op2(Op::kOr, Word(c, Cp1Disp(kWcon)), b.Const32(kWconCup));
-        SetWord(c, Cp1Disp(kWcon), b.Op2(Op::kAndNot, set, ArmIrReadGpr(c, d.rd)));
-        return;
-    }
-    case kWcssf:
-        SetWord(c, Cp1Disp(kWcssf), b.Op2(Op::kAndNot, Word(c, Cp1Disp(kWcssf)), ArmIrReadGpr(c, d.rd)));
-        return;
-    default:
-        break;
-    }
-    if (d.crn < kWcgr0 || d.crn > kWcgr3) {
+    if (!ArmIwmmxt::ControlRegisterExists(d.crn)) {
         ArmIrUndefined(c);
         return;
     }
-    OrWcon(c, kWconCup);
-    SetWord(c, Cp1Disp(d.crn), ArmIrReadGpr(c, d.rd));
+    ArmIrCallPlan(c, ArmPlannedCall(reinterpret_cast<const void*>(&ArmIwmmxt::ControlWriteHelper),
+                                    {ArmCallPlanPointer(c.block->emit->Iwmmxt()), d.crn, d.rd,
+                                     ArmPcReadValue(&d, c.block)}));
 }
 
 bool IwmmxtControlTransfer(ArmIrContext& c) {
@@ -106,6 +90,47 @@ bool IwmmxtControlTransfer(ArmIrContext& c) {
     const Ref value = d.crn == kWcid ? c.b->Const32(c.block->emit->ProcessorConfig()->wcid)
                                      : Word(c, Cp1Disp(d.crn));
     ArmIrWriteGpr(c, d.rd, value);
+    return true;
+}
+
+constexpr uint32_t kFlagExtract = 3u;
+constexpr uint32_t kFlagAnd     = 1u;
+constexpr uint32_t kFlagOr      = 2u;
+
+uint32_t FlagNibble(uint32_t index, uint32_t size) { return (index + 1u) * (8u << size) / 2u - 4u; }
+
+bool IwmmxtFlagTransfer(ArmIrContext& c) {
+    const DecodedInsn& d = *c.d;
+    if (d.cp_num != 1u || d.l == 0u || d.rd != ArmGpr::kR15 || d.crn != kWcasf || (d.cp_opc & 1u) != 0u) return false;
+    if (d.cp != kFlagExtract && d.cp != kFlagAnd && d.cp != kFlagOr) return false;
+    if (Gate(c)) return true;
+    const uint32_t size = d.cp_opc >> 1;
+    if (size == 3u || (d.cp == kFlagExtract ? (d.crm & 8u) != 0u : d.crm != 0u)) {
+        ArmIrUndefined(c);
+        return true;
+    }
+    cerfir::Builder& b    = *c.b;
+    const Ref        casf = Word(c, Cp1Disp(kWcasf));
+    if (d.cp == kFlagExtract) {
+        const Ref nibble = b.Op2(Op::kLsr, casf, b.Const32(FlagNibble(d.crm & (7u >> size), size)));
+        ArmIrSetNzcvFromWord(c, b.Op2(Op::kShl, nibble, b.Const32(28u)));
+        return true;
+    }
+    const uint32_t lanes = 8u >> size;
+    b.Share(casf, lanes);
+    Ref combined = b.Op2(Op::kAnd, b.Op2(Op::kLsr, casf, b.Const32(FlagNibble(0u, size))), b.Const32(0xFu));
+    for (uint32_t i = 1; i < lanes; ++i) {
+        const Ref nibble = b.Op2(Op::kAnd, b.Op2(Op::kLsr, casf, b.Const32(FlagNibble(i, size))), b.Const32(0xFu));
+        combined = b.Op2(d.cp == kFlagAnd ? Op::kAnd : Op::kOr, combined, nibble);
+    }
+    ArmIrSetNzcvFromWord(c, b.Op2(Op::kShl, combined, b.Const32(28u)));
+    return true;
+}
+
+bool IwmmxtRegisterOperation(ArmIrContext& c) {
+    if (c.d->cp_num > 1u) return false;
+    if (Gate(c)) return true;
+    ArmIrCallPlan(c, ArmPlanIwmmxtOperation(*c.d, *c.block));
     return true;
 }
 
@@ -188,9 +213,18 @@ bool DspAccumulatorAccess(ArmIrContext& c) {
 
 }
 
+bool ArmIrIwmmxtCoprocessorData(ArmIrContext& c) {
+    const DecodedInsn& d = *c.d;
+    if (!c.block->emit->ProcessorConfig()->iwmmxt || d.cp_num > 1u) return false;
+    if (Gate(c)) return true;
+    ArmIrCallPlan(c, d.kind == ArmInsnKind::kCoprocDataTransfer ? ArmPlanIwmmxtTransfer(d, *c.block)
+                                                                : ArmPlanIwmmxtOperation(d, *c.block));
+    return true;
+}
+
 bool ArmIrXscaleRegisterTransfer(ArmIrContext& c) {
     const ArmFeatures& f = *c.block->emit->ProcessorConfig();
-    if (f.iwmmxt) return IwmmxtControlTransfer(c);
+    if (f.iwmmxt) return IwmmxtControlTransfer(c) || IwmmxtFlagTransfer(c) || IwmmxtRegisterOperation(c);
     if (f.xscale_accumulator) return DspMultiplyAccumulate(c);
     return false;
 }

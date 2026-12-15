@@ -10,8 +10,31 @@ void PhysicalMap::OnReady() {
     host_ = engine_.GetSetup().memory;
 }
 
-uint8_t* PhysicalMap::Miss(uint32_t pa, bool write) {
+uint8_t* PhysicalMap::RoutedRead(uint32_t pa, Cacheability cacheability) const {
+    if (cacheability == Cacheability::kUnmodeled) {
+        engine_.Halt(HaltReason::kUnimplemented,
+                     "PhysicalMap: read of routed PA 0x%08X through a mapping whose cacheability is not modeled", pa);
+    }
+    return nullptr;
+}
+
+template <bool kFetch>
+uint8_t* PhysicalMap::LoadMiss(uint32_t pa, Cacheability cacheability) {
     PhysicalPage   page;
+    uint8_t* const byte = Fill(pa, false, page);
+    if (byte != nullptr && Routes<kFetch>(page, cacheability)) return RoutedRead(pa, cacheability);
+    return byte;
+}
+
+template uint8_t* PhysicalMap::LoadMiss<false>(uint32_t pa, Cacheability cacheability);
+template uint8_t* PhysicalMap::LoadMiss<true>(uint32_t pa, Cacheability cacheability);
+
+uint8_t* PhysicalMap::WriteMiss(uint32_t pa) {
+    PhysicalPage page;
+    return Fill(pa, true, page);
+}
+
+uint8_t* PhysicalMap::Fill(uint32_t pa, bool write, PhysicalPage& page) {
     uint8_t* const byte = host::PhysicalTranslate(host_, pa, write, page);
     if (page.read == nullptr) return byte;
 
@@ -26,10 +49,16 @@ uint8_t* PhysicalMap::Miss(uint32_t pa, bool write) {
     return byte;
 }
 
-uint8_t* PhysicalMap::PeekRead(uint32_t pa) const {
-    PhysicalPage page;
-    return host::PhysicalTranslate(host_, pa, false, page);
+template <bool kFetch>
+uint8_t* PhysicalMap::Peek(uint32_t pa, Cacheability cacheability) const {
+    PhysicalPage   page;
+    uint8_t* const byte = host::PhysicalTranslate(host_, pa, false, page);
+    if (byte != nullptr && Routes<kFetch>(page, cacheability)) return RoutedRead(pa, cacheability);
+    return byte;
 }
+
+template uint8_t* PhysicalMap::Peek<false>(uint32_t pa, Cacheability cacheability) const;
+template uint8_t* PhysicalMap::Peek<true>(uint32_t pa, Cacheability cacheability) const;
 
 uint8_t* PhysicalMap::PeekWrite(uint32_t pa) const {
     PhysicalPage page;

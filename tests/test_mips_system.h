@@ -43,7 +43,7 @@ public:
 
 private:
     static cerfengine::MipsTlbResult CERFENGINE_FASTCALL MapAddress(
-        void*, cerfengine::MipsCpuState*, uint32_t va, cerfengine::MipsAccess, uint32_t*) {
+        void*, cerfengine::MipsCpuState*, uint32_t va, cerfengine::MipsAccess, uint32_t*, cerfengine::Cacheability*) {
         TestFail("unexpected mapped MIPS access at 0x%08X", va);
     }
     static bool CERFENGINE_FASTCALL PageGlobal(void*, cerfengine::MipsCpuState*, uint32_t va) {

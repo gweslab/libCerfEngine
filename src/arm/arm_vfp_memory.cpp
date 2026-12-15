@@ -3,9 +3,7 @@
 
 #include <cerfengine/engine.h>
 #include <cerfengine/arm/arm_cpu.h>
-#include <cerfengine/arm/arm_interrupt_channel.h>
 #include <cerfengine/arm/arm_mmu.h>
-#include "arm_routed_access.h"
 
 namespace cerfengine {
 
@@ -13,9 +11,8 @@ CERFENGINE_REGISTER(ArmVfpMemory);
 
 void ArmVfpMemory::OnReady() {
     ArmCpuStateService::OnReady();
-    mmu_     = &engine_.Get<ArmMmu>();
-    channel_ = &engine_.Get<ArmInterruptChannel>();
-    routed_  = &engine_.Get<ArmRoutedAccess>();
+    mmu_    = &engine_.Get<ArmMmu>();
+    memory_ = &engine_.Get<ArmCoprocessorMemory>();
 }
 
 uint32_t ArmVfpMemory::HandleBlockTransfer(uint32_t pc, uint32_t pc_read,
@@ -58,23 +55,9 @@ uint32_t ArmVfpMemory::HandleBlockTransfer(uint32_t pc, uint32_t pc_read,
     bool routed = false;
     for (uint32_t i = 0; i < n_regs; i++) {
         const uint32_t off = is_dp ? ((vd + i) * 8u) : ((vd + i) * 4u);
-        uint32_t done = 0;
-        if (!mmu.AccessPaged(addr, vfp_base + off, bytes_per, is_load,
-                             false, &done)) {
-            if (mmu.io_pending() && i == 0u && done == 0u &&
-                channel_->BackOutForIrq(pc)) {
-                mmu.ClearIoPending();
-                return 1;
-            }
-            if (!mmu.io_pending() ||
-                !routed_->WideAccess(
-                    pc, addr + done, bytes_per - done,
-                    vfp_base + off + done, is_load)) {
-                cpu.RaiseAbortDataException(pc);
-                return 1;
-            }
-            routed = true;
-        }
+        const ArmCoprocessorMemory::Result r = memory_->Access(pc, addr, vfp_base + off, bytes_per, is_load, i == 0u);
+        if (r == ArmCoprocessorMemory::Result::kExit) return 1;
+        routed = routed || r == ArmCoprocessorMemory::Result::kRouted;
         addr += bytes_per;
     }
 
@@ -84,7 +67,7 @@ uint32_t ArmVfpMemory::HandleBlockTransfer(uint32_t pc, uint32_t pc_read,
         state->gprs[rn_idx] =
             pre_decrement ? (rn_value - imm32) : (rn_value + imm32);
     }
-    return (routed && channel_->LeaveAfterAccess(pc + 4u)) ? 1u : 0u;
+    return (routed && memory_->LeaveAfterRouted(pc)) ? 1u : 0u;
 }
 
 uint32_t CERFENGINE_CDECL ArmVfpMemory::HandleBlockTransferHelper(ArmVfpMemory* vfp,
@@ -121,24 +104,9 @@ uint32_t ArmVfpMemory::HandleSingleTransfer(uint32_t pc, uint32_t pc_read,
 
     uint8_t* vfp_base = reinterpret_cast<uint8_t*>(state->vfp_d);
     const uint32_t off = is_dp ? (vd * 8u) : (vd * 4u);
-    uint32_t done = 0;
-    if (!mmu.AccessPaged(addr, vfp_base + off, bytes, is_load,
-                         false, &done)) {
-        if (mmu.io_pending() && done == 0u &&
-            channel_->BackOutForIrq(pc)) {
-            mmu.ClearIoPending();
-            return 1;
-        }
-        if (!mmu.io_pending() ||
-            !routed_->WideAccess(
-                pc, addr + done, bytes - done,
-                vfp_base + off + done, is_load)) {
-            cpu.RaiseAbortDataException(pc);
-            return 1;
-        }
-        return channel_->LeaveAfterAccess(pc + 4u) ? 1u : 0u;
-    }
-    return 0;
+    const ArmCoprocessorMemory::Result r = memory_->Access(pc, addr, vfp_base + off, bytes, is_load, true);
+    if (r == ArmCoprocessorMemory::Result::kExit) return 1;
+    return (r == ArmCoprocessorMemory::Result::kRouted && memory_->LeaveAfterRouted(pc)) ? 1u : 0u;
 }
 
 uint32_t CERFENGINE_CDECL ArmVfpMemory::HandleSingleTransferHelper(ArmVfpMemory* vfp,

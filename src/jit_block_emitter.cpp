@@ -57,7 +57,8 @@ uint8_t* JitBlockEmitter::Emit(const BlockEmitRequest& request, BlockEmitTarget&
                 if (report_compiles_) {
                     host_->OnBlockCompiled(BlockCompileStats{request.num_insns,
                                                              static_cast<uint32_t>(code_size),
-                                                             SteadyClockNs() - request.start_ns});
+                                                             SteadyClockNs() - request.start_ns,
+                                                             code, request.guest_pc, request.phys_start});
                 }
                 return code;
             }

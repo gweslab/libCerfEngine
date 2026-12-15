@@ -8,10 +8,6 @@ uint8_t* CERFENGINE_FASTCALL PhysicalTranslate(void* context, uint32_t pa, bool 
     return TestHost::PhysicalTranslate(context, pa, write, page);
 }
 
-bool CERFENGINE_FASTCALL PhysicalSpanUniform(void* context, uint32_t pa, uint32_t span) {
-    return TestHost::PhysicalSpanUniform(context, pa, span);
-}
-
 bool CERFENGINE_FASTCALL MmioFindRoute(void* context, uint32_t pa, MmioRoute& route) {
     return TestHost::MmioFindRoute(context, pa, route);
 }
@@ -65,6 +61,14 @@ template ArmTranslation CERFENGINE_FASTCALL ArmWalk<ArmMmuAccess::kExecute>(void
 
 bool CERFENGINE_FASTCALL ArmProbeWalk(void* context, uint32_t mva, uint32_t, uint32_t* pa) {
     return static_cast<TestArmSystem*>(context)->Probe(mva, pa);
+}
+
+bool CERFENGINE_FASTCALL ArmReadFetchTables(void*, uint32_t, ArmFetchTables*) {
+    return false;
+}
+
+void CERFENGINE_FASTCALL ArmReadTranslationRegisters(void*, ArmTranslationRegisters* out) {
+    *out = {};
 }
 
 void CERFENGINE_FASTCALL ArmAlignmentFault(void* context, uint32_t va, bool is_write) {

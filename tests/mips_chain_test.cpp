@@ -87,7 +87,8 @@ private:
 
     static cerfengine::MipsTlbResult CERFENGINE_FASTCALL MapAddress(
         void* context, cerfengine::MipsCpuState*, uint32_t va, cerfengine::MipsAccess,
-        uint32_t* pa) {
+        uint32_t* pa, cerfengine::Cacheability* cacheability) {
+        *cacheability = cerfengine::Cacheability::kCached;
         if ((va & ~0xFFFu) == kUserPage0) {
             *pa = kUserPa0 | (va & 0xFFFu);
             return cerfengine::MipsTlbResult::kMatch;

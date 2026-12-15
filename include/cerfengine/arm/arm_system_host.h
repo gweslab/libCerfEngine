@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "../cacheability.h"
 #include "../calling_convention.h"
 #include "arm_mmu_state.h"
 
@@ -90,13 +91,31 @@ struct ArmCoprocDecision {
 };
 
 struct ArmTranslation {
-    bool     mapped     = false;
-    uint32_t pa         = 0;
-    uint32_t span_bytes = 0x1000u;
-    bool     global     = false;
-    bool     cacheable  = true;
-    uint8_t  subpage_access = 0;
-    uint8_t* host       = nullptr;
+    bool            mapped        = false;
+    uint32_t        pa            = 0;
+    uint32_t        span_bytes    = 0x1000u;
+    bool            global        = false;
+    bool            fast_fillable = true;
+    uint8_t         subpage_access = 0;
+    Cacheability    cacheability  = Cacheability::kUnmodeled;
+    uint8_t*        host          = nullptr;
+};
+
+struct ArmTranslationRegisters {
+    uint32_t ttbr0 = 0;
+    uint32_t ttbr1 = 0;
+    uint32_t ttbcr = 0;
+    uint32_t dacr  = 0;
+};
+
+struct ArmFetchTables {
+    ArmTranslationRegisters registers;
+    uint32_t                l1_pa         = 0;
+    uint32_t                l1_word       = 0;
+    bool                    walks_l2      = false;
+    uint32_t                l2_pa         = 0;
+    uint32_t                l2_word       = 0;
+    uint32_t                domain        = 0;
 };
 
 namespace host {
@@ -107,6 +126,8 @@ ArmTranslation CERFENGINE_FASTCALL ArmWalk(void* context, uint32_t mva, bool use
 
 bool CERFENGINE_FASTCALL ArmProbeWalk(void* context, uint32_t mva, uint32_t control,
                                       uint32_t* pa);
+bool CERFENGINE_FASTCALL ArmReadFetchTables(void* context, uint32_t mva, ArmFetchTables* out);
+void CERFENGINE_FASTCALL ArmReadTranslationRegisters(void* context, ArmTranslationRegisters* out);
 void CERFENGINE_FASTCALL ArmAlignmentFault(void* context, uint32_t va, bool is_write);
 
 }

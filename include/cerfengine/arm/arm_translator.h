@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "../cacheability.h"
 #include "../engine.h"
 #include "../physical_memory_host.h"
 #include "arm_mmu_state.h"
@@ -38,6 +39,7 @@ public:
     uint32_t LastExecPa() const { return last_exec_pa_; }
     bool     LastExecTracked() const { return last_exec_tracked_; }
     bool     LastExecGlobal() const { return last_exec_global_; }
+    bool     LastExecWalked() const { return last_exec_walked_; }
 
     std::optional<uint8_t*> PeekDataTlb(uint32_t va) const;
     uint8_t* PeekVaToHost(uint32_t va);
@@ -46,6 +48,9 @@ public:
 private:
     template <ArmMmuAccess kAccess, bool kForceUser = false, bool kSpan = false>
     uint8_t* MapGuestVirtualToHost(uint32_t p, uint32_t span_bytes = 0u);
+
+    template <ArmMmuAccess kAccess>
+    uint8_t* ReadAs(uint32_t pa, Cacheability cacheability);
 
     template <ArmMmuAccess kAccess, bool kSpan>
     void NoteCodeAccess(ArmMmuState& st, uint32_t pa, uint32_t span_bytes);
@@ -68,6 +73,7 @@ private:
     uint32_t last_exec_pa_      = 0;
     bool     last_exec_tracked_ = false;
     bool     last_exec_global_  = false;
+    bool     last_exec_walked_  = false;
 };
 
 }

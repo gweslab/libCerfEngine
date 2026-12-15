@@ -4,6 +4,7 @@
 #include "arm_opcode.h"
 #include <cerfengine/arm/cpu_state.h>
 #include <cerfengine/arm/decoded_insn.h>
+#include "arm_coproc_space_decoder.h"
 #include "neon_unconditional_decoder.h"
 #include "arm_mark_unimplemented.h"
 
@@ -18,6 +19,7 @@ bool ArmUnconditionalSpaceDecoder::ShouldRegister() {
 void ArmUnconditionalSpaceDecoder::OnReady() {
     processor_config_           = &engine_.GetSetup().arm;
     neon_unconditional_decoder_ = &engine_.Get<NeonUnconditionalDecoder>();
+    coproc_decoder_             = &engine_.Get<ArmCoprocSpaceDecoder>();
 }
 
 bool ArmUnconditionalSpaceDecoder::Decode(DecodedInsn* insn, ArmOpcode op) {
@@ -85,6 +87,9 @@ bool ArmUnconditionalSpaceDecoder::Decode(DecodedInsn* insn, ArmOpcode op) {
         return true;
     }
 
+    if (processor_config_->iwmmxt && (op.word & 0x0E000F00u) == 0x0C000100u && (op1 & 0x1Au) != 0u) {
+        return coproc_decoder_->Decode(insn, op);
+    }
     if ((op1 & 0xE0u) == 0xC0u || (op1 & 0xF0u) == 0xE0u) {
         return false;
     }

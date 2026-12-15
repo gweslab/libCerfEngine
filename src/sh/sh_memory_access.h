@@ -58,9 +58,9 @@ private:
     static const char* AccessName(ShAccess access);
 
     void     RequireAligned(uint32_t va, uint32_t bytes, ShAccess access);
-    bool     TranslateLoad(uint32_t va, uint32_t bytes, uint32_t* pa);
+    bool     TranslateLoad(uint32_t va, uint32_t bytes, uint32_t* pa, Cacheability* cacheability);
     bool     TranslateStore(uint32_t va, uint32_t bytes, uint32_t value, uint32_t* pa);
-    uint32_t TranslateMapped(uint32_t va, uint32_t bytes, ShAccess access);
+    uint32_t TranslateMapped(uint32_t va, uint32_t bytes, ShAccess access, Cacheability* cacheability);
     void     WriteCacheAddressArray(uint32_t va, uint32_t value);
     void     EnterMmio(uint32_t va, uint32_t bytes, const char* access);
 

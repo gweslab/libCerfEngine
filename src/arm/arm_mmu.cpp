@@ -79,10 +79,6 @@ void ArmMmu::InvalidatePhysicalTlbs(uint32_t pa, uint32_t bytes) {
     for (ArmTlbUnit& unit : state_.data_tlb) ArmTlbInvalidateByPa(&unit, pa, bytes);
 }
 
-void CERFENGINE_FASTCALL ArmMmu::InvalidateAllTlbsHelper(ArmMmu* mmu) {
-    mmu->InvalidateAllTlbs();
-}
-
 /* ARM DDI 0406C.c D10.1.1 / DDI 0100I B4.2.3 (p. B4-6): the FCSE PID "is SBZ
    when the MMU is disabled", and "Behavior is UNPREDICTABLE if the FCSE PID is
    not zero when the MMU is disabled". */

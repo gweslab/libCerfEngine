@@ -3,6 +3,7 @@
 #include <cerfengine/engine.h>
 #include <cerfengine/arm/arm_cpu.h>
 #include "arm_exception_frame.h"
+#include "arm_iwmmxt.h"
 #include <cerfengine/arm/arm_interrupt_channel.h>
 #include <cerfengine/arm/arm_mmu.h>
 #include "arm_neon.h"
@@ -99,6 +100,7 @@ void ArmEmitServices::OnReady() {
     neon_3same_fp_recip_step_    = &engine_.Get<ArmNeon3SameFpRecipStep>();
     vfp_                         = &engine_.Get<ArmVfp>();
     vfp_mem_                     = &engine_.Get<ArmVfpMemory>();
+    iwmmxt_                      = &engine_.Get<ArmIwmmxt>();
 }
 
 }

@@ -55,9 +55,17 @@ void ArmIdleSkip::BeforeBlock(const JitBlock& block) {
         else      Mismatch(cycle);
         return;
     }
-    if (same && !broken_ && StoresUnchanged() && Skip(cycle)) {
-        StartRecord(cpu_state_->guest_cycle_counter);
-        return;
+    if (same && !broken_ && StoresUnchanged()) {
+        switch (Skip(cycle)) {
+            case SkipResult::kSkipped:
+                StartRecord(cpu_state_->guest_cycle_counter);
+                return;
+            case SkipResult::kDeviceTooSoon:
+                Fail(cycle);
+                return;
+            case SkipResult::kNoRoom:
+                break;
+        }
     }
     Mismatch(cycle);
 }
@@ -152,23 +160,30 @@ void ArmIdleSkip::Fail(uint32_t cycle) {
     backoff_   = std::min(backoff_ * 2u, kMaxBackoffCycles);
 }
 
-bool ArmIdleSkip::Skip(uint32_t cycle) {
+ArmIdleSkip::SkipResult ArmIdleSkip::Skip(uint32_t cycle) {
     const uint32_t period = cycle - head_cycle_;
     const int32_t  ahead  = static_cast<int32_t>(cpu_state_->guest_cycle_deadline - cycle);
-    if (period == 0u || ahead <= 1) return false;
-    uint64_t room = static_cast<uint64_t>(ahead) - 1u;
+    if (period == 0u || ahead <= 1) return SkipResult::kNoRoom;
+    uint64_t room         = static_cast<uint64_t>(ahead) - 1u;
+    bool     device_bound = false;
     if (stable_until_ != kUnbounded) {
         const uint64_t now = clock_->Cycles();
-        if (stable_until_ <= now) return false;
-        room = std::min(room, stable_until_ - now);
+        if (stable_until_ <= now) return SkipResult::kDeviceTooSoon;
+        if (stable_until_ - now < room) {
+            room         = stable_until_ - now;
+            device_bound = true;
+        }
     }
     const uint64_t iterations = room / period;
-    if (iterations == 0u) return false;
-    cpu_state_->guest_cycle_counter = cycle + static_cast<uint32_t>(iterations * period);
-    mismatches_   = 0;
-    backoff_      = kMinBackoffCycles;
-    watch_start_  = cpu_state_->guest_cycle_counter;
-    return true;
+    if (device_bound && iterations * period < kMinDeviceSkipCycles) return SkipResult::kDeviceTooSoon;
+    if (iterations == 0u) return SkipResult::kNoRoom;
+    const uint32_t skipped  = static_cast<uint32_t>(iterations * period);
+    const uint32_t executed = cycle - watch_start_;
+    cpu_state_->guest_cycle_counter = cycle + skipped;
+    mismatches_ = 0;
+    watch_start_ += skipped;
+    if (skipped >= executed) backoff_ = kMinBackoffCycles;
+    return SkipResult::kSkipped;
 }
 
 void ArmIdleSkip::SetScanExit(bool on) {

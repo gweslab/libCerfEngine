@@ -29,6 +29,7 @@ constexpr uint32_t kPtelV         = 1u << 8;
 constexpr uint32_t kDataStored    = 0xFFFFFC7Eu;
 constexpr uint32_t kDataPrShift   = 5u;
 constexpr uint32_t kDataSz        = 1u << 4;
+constexpr uint32_t kDataC         = 1u << 3;
 constexpr uint32_t kDataD         = 1u << 2;
 constexpr uint32_t kDataSh        = 1u << 1;
 
@@ -191,9 +192,16 @@ ShMmu::Fault ShMmu::Lookup(uint32_t va, ShAccess access, ShTranslation* out, uin
     if (write && (e.data & kDataD) == 0u) return Fault::kInitialWrite;
     const uint32_t pa = (e.data & kDataSz) != 0u ? (e.data & kPage4kMask) | (va & ~kPage4kMask)
                                                  : (e.data & kPage1kMask) | (va & ~kPage1kMask);
-    out->pa     = pa & UnmappedWindows::kPaMask;
-    out->global = (e.data & kDataSh) != 0u || ((regs_.mmucr & kMmucrSv) != 0u && privileged);
+    out->pa           = pa & UnmappedWindows::kPaMask;
+    out->global       = (e.data & kDataSh) != 0u || ((regs_.mmucr & kMmucrSv) != 0u && privileged);
+    out->cacheability = cache_enabled_ && (e.data & kDataC) != 0u ? Cacheability::kCached : Cacheability::kUncached;
     return Fault::kNone;
+}
+
+Cacheability ShMmu::UntranslatedCacheability(uint32_t va) const {
+    const bool cacheable_area =
+        va < UnmappedWindows::kUncachedBase || (va >= UnmappedWindows::kEnd && va < ShAddressSpace::kP4Base);
+    return cache_enabled_ && cacheable_area ? Cacheability::kCached : Cacheability::kUncached;
 }
 
 void ShMmu::Raise(Fault fault, uint32_t va, ShAccess access, uint32_t way, uint32_t exception_pc) {
@@ -252,8 +260,9 @@ bool ShMmu::Probe(uint32_t va, ShAccess access, ShTranslation* out) {
 
 bool ShMmu::ProbeFetch(uint32_t va, ShTranslation* out) {
     if (UnmappedWindows::Contains(va) || !Translates(va)) {
-        out->pa     = ShAddressSpace::Pa(va);
-        out->global = true;
+        out->pa           = ShAddressSpace::Pa(va);
+        out->global       = true;
+        out->cacheability = UntranslatedCacheability(va);
         return true;
     }
     return Probe(va, ShAccess::kFetch, out);

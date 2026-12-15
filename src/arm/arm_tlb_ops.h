@@ -28,6 +28,7 @@ void FillFastTlbIo(ArmTlbUnit* unit, uint32_t folded_va, uint32_t pa,
                    uint32_t span_bytes);
 
 void FillFastTlbSubpage(ArmTlbUnit* unit, uint32_t folded_va, uint8_t* host,
-                        uint32_t pa, uint8_t asid, bool global, uint32_t access);
+                        uint32_t pa, uint8_t asid, bool global, uint32_t access,
+                        uint32_t span_bytes);
 
 }

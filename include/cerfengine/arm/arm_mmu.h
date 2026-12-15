@@ -63,8 +63,6 @@ public:
     void InvalidatePhysicalTlbs(uint32_t pa, uint32_t bytes);
     void SynchronizeSctlr();
 
-    static void CERFENGINE_FASTCALL InvalidateAllTlbsHelper(ArmMmu* mmu);
-
     void RefreshFcseFold();
 
     static uint8_t* CERFENGINE_FASTCALL TranslateReadHelper(uint32_t va, ArmMmu* mmu);

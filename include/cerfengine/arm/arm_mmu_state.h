@@ -20,6 +20,10 @@ inline uint32_t ArmFcseFold(uint32_t va, uint32_t process_id) {
     return (va & kArmFcsePidMask) == 0u ? (va | process_id) : va;
 }
 
+inline uint32_t ArmDomainAccess(uint32_t dacr, uint32_t domain) {
+    return (dacr >> (domain << 1)) & 3u;
+}
+
 /* SCTLR bit positions: ARM DDI 0406C.c B4.1.130 (VMSAv7), D12.7.4
    (VMSAv6 diagram), D15.7 (ARMv4/v5). */
 union ArmSctlr {
@@ -98,11 +102,19 @@ struct ArmTlbSpanTracker {
     std::vector<uint16_t> active_regions;
 };
 
+constexpr uint32_t kArmTlbSetWords = kArmTlbSets / 32u;
+
 struct ArmTlbUnit {
     ArmTlbEntry entries[kArmTlbSets * kArmTlbWays];
     ArmTlbSpanTracker* span_tracker = nullptr;
-    uint32_t           dirty        = 1u;
+    uint32_t           filled_sets[kArmTlbSetWords]{};
+    uint32_t           whole_unit_live = 1u;
 };
+
+inline void ArmTlbNoteFilledSet(ArmTlbUnit* unit, uint32_t base) {
+    const uint32_t set = base / kArmTlbWays;
+    unit->filled_sets[set >> 5] |= 1u << (set & 31u);
+}
 
 constexpr uint32_t kArmTlbPrivilegeCount = 2;
 

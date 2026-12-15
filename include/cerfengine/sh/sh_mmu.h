@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "../cacheability.h"
 #include "../calling_convention.h"
 #include "../engine.h"
 #include "sh_cpu_state.h"
@@ -14,8 +15,9 @@ class ShCpu;
 enum class ShAccess : uint8_t { kRead, kWrite, kFetch };
 
 struct ShTranslation {
-    uint32_t pa;
-    bool     global;
+    uint32_t     pa;
+    bool         global;
+    Cacheability cacheability = Cacheability::kUnmodeled;
 };
 
 constexpr uint32_t kShTlbWays = 4u;
@@ -70,6 +72,9 @@ public:
     void RaiseAddressError(uint32_t va, ShAccess access, uint32_t exception_pc);
     uint8_t Asid() const { return static_cast<uint8_t>(regs_.pteh & kAsidMask); }
 
+    void         SetCacheEnabled(bool enabled) { cache_enabled_ = enabled; }
+    Cacheability UntranslatedCacheability(uint32_t va) const;
+
     void LoadTlb();
     static void CERFENGINE_CDECL LoadTlbHelper(ShMmu* mmu);
     static void CERFENGINE_CDECL ReturnAfterLdtlbHelper(ShMmu* mmu);
@@ -89,6 +94,7 @@ private:
     void     RequireUntranslatedPc(const char* name, uint32_t value);
 
     ShMmuState     regs_{};
+    bool           cache_enabled_ = false;
     ShCpu*         cpu_   = nullptr;
     ShCpuState*    state_ = nullptr;
     IsaBlockSpace* space_ = nullptr;

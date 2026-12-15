@@ -20,6 +20,7 @@ constexpr uint32_t kRegisters        = 8;
 constexpr uint32_t kNoRegister       = 0xFFFFFFFFu;
 constexpr uint32_t kSwitchValues[]   = {0u, 1u, 2u, 3u, 0xFFu};
 constexpr uint32_t kSafeSctlrImm12[] = {0x000u, 0x002u, 0x501u};
+constexpr uint32_t kIwmmxtTransferBaseImm12 = 0xC80u;
 
 struct Entry {
     ArmCoprocKind     kind;
@@ -249,14 +250,18 @@ void PushDouble(std::vector<uint32_t>& p, std::mt19937& rng, const Entry& e) {
                 (e.cp << 8) | (e.opc1 << 4) | e.crm);
 }
 
-void PushDataTransfer(std::vector<uint32_t>& p, std::mt19937& rng, const Entry& e) {
+void PushDataTransfer(std::vector<uint32_t>& p, std::mt19937& rng, const Entry& e, bool iwmmxt) {
     const uint32_t cond = Cond(rng);
     const uint32_t u    = RigPick(rng, 2u);
     const uint32_t d    = RigPick(rng, 2u);
     const uint32_t w    = RigPick(rng, 2u);
     const uint32_t l    = RigPick(rng, 2u);
-    const uint32_t rn   = RigPick(rng, 16u);
+    uint32_t       rn   = RigPick(rng, 16u);
     const uint32_t imm8 = RigPick(rng, 256u);
+    if (iwmmxt && e.cp <= 1u) {
+        rn = rn % 15u;
+        p.push_back(0xE3A00000u | (rn << 12) | kIwmmxtTransferBaseImm12);
+    }
     p.push_back(cond | 0x0D000000u | (u << 23) | (d << 22) | (w << 21) | (l << 20) | (rn << 16) |
                 (e.crd << 12) | (e.cp << 8) | imm8);
 }
@@ -266,7 +271,7 @@ void PushDataOperation(std::vector<uint32_t>& p, std::mt19937& rng, const Entry&
                 (e.cp << 8) | (e.opc2 << 5) | e.crm);
 }
 
-void PushInstruction(std::vector<uint32_t>& p, std::mt19937& rng, const std::vector<Entry>& es) {
+void PushInstruction(std::vector<uint32_t>& p, std::mt19937& rng, const std::vector<Entry>& es, bool iwmmxt) {
     const uint32_t pick = RigPick(rng, 16u);
     if (pick == 0u) {
         const uint32_t rn = RigPick(rng, 15u);
@@ -286,7 +291,7 @@ void PushInstruction(std::vector<uint32_t>& p, std::mt19937& rng, const std::vec
     switch (e.kind) {
     case ArmCoprocKind::kRegisterTransfer:       PushRegisterTransfer(p, rng, e); return;
     case ArmCoprocKind::kRegisterTransferDouble: PushDouble(p, rng, e); return;
-    case ArmCoprocKind::kDataTransfer:           PushDataTransfer(p, rng, e); return;
+    case ArmCoprocKind::kDataTransfer:           PushDataTransfer(p, rng, e, iwmmxt); return;
     case ArmCoprocKind::kDataOperation:          PushDataOperation(p, rng, e); return;
     }
 }
@@ -334,7 +339,7 @@ void TestCoprocessors(const char* name, const cerfengine::ArmFeatures& features,
     for (uint32_t n = 0; n < kPrograms; ++n) {
         std::vector<uint32_t> program;
         const uint32_t length = 1u + RigPick(rng, 5u);
-        for (uint32_t i = 0; i < length; ++i) PushInstruction(program, rng, entries);
+        for (uint32_t i = 0; i < length; ++i) PushInstruction(program, rng, entries, features.iwmmxt);
         program.push_back(kRigBranchSelf);
         cerfengine::ArmCpuState initial{};
         for (uint32_t i = 0; i < 15u; ++i) initial.gprs[i] = static_cast<uint32_t>(rng());

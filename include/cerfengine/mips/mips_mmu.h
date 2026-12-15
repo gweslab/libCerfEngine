@@ -42,14 +42,16 @@ public:
        0xC0000000-0xDFFFFFFF, any other address raises an Address Error. */
     template <uint32_t kPrivilege>
     CERFENGINE_FORCEINLINE MipsTlbResult Translate(MipsCpuState* st, uint32_t va, MipsAccess acc,
-                                                   uint32_t* pa) {
+                                                   uint32_t* pa, Cacheability* cacheability) {
         if (fixed_window_size_ != 0u && va - fixed_window_va_ < fixed_window_size_) {
-            *pa = fixed_window_pa_ + (va - fixed_window_va_);
+            *pa           = fixed_window_pa_ + (va - fixed_window_va_);
+            *cacheability = Cacheability::kCached;
             return MipsTlbResult::kMatch;
         }
         if constexpr (kPrivilege == kBlockPrivileged) {
             if (MipsSeg::IsUnmapped(va)) {
-                *pa = MipsSeg::UnmappedPa(va);
+                *pa           = MipsSeg::UnmappedPa(va);
+                *cacheability = va >= MipsSeg::kKseg1Base ? Cacheability::kUncached : Kseg0Cacheability(st, acc);
                 return MipsTlbResult::kMatch;
             }
         } else if constexpr (kPrivilege == kBlockUser) {
@@ -61,17 +63,23 @@ public:
                 return MipsTlbResult::kAddressError;
             }
         }
-        return map_(map_context_, st, va, acc, pa);
+        return map_(map_context_, st, va, acc, pa, cacheability);
     }
 
     CERFENGINE_FORCEINLINE MipsTlbResult TranslateAs(uint32_t privilege, MipsCpuState* st,
-                                                     uint32_t va, MipsAccess acc, uint32_t* pa) {
-        if (privilege == kBlockPrivileged) return Translate<kBlockPrivileged>(st, va, acc, pa);
-        return TranslateUnprivileged(privilege, st, va, acc, pa);
+                                                     uint32_t va, MipsAccess acc, uint32_t* pa,
+                                                     Cacheability* cacheability) {
+        if (privilege == kBlockPrivileged) return Translate<kBlockPrivileged>(st, va, acc, pa, cacheability);
+        return TranslateUnprivileged(privilege, st, va, acc, pa, cacheability);
     }
 
     MipsTlbResult TranslateUnprivileged(uint32_t privilege, MipsCpuState* st, uint32_t va,
-                                        MipsAccess acc, uint32_t* pa);
+                                        MipsAccess acc, uint32_t* pa, Cacheability* cacheability);
+
+    CERFENGINE_FORCEINLINE Cacheability Kseg0Cacheability(const MipsCpuState* st, MipsAccess acc) const {
+        const MipsConfigCacheability& kseg0 = acc == MipsAccess::kFetch ? kseg0_fetch_ : kseg0_data_;
+        return kseg0.values[(st->cp0_config >> kseg0.shift) & kseg0.mask];
+    }
 
     bool ExecPageGlobal(MipsCpuState* st, uint32_t va) {
         if (MipsSeg::IsUnmapped(va)) {
@@ -101,7 +109,7 @@ public:
 private:
     static MipsTlbResult CERFENGINE_FASTCALL ErlMapAddress(void* context, MipsCpuState* st,
                                                            uint32_t va, MipsAccess acc,
-                                                           uint32_t* pa);
+                                                           uint32_t* pa, Cacheability* cacheability);
     void LeaveErlMode();
     [[noreturn]] void ErlKusegFetch(uint32_t va);
 
@@ -114,6 +122,8 @@ private:
     uint32_t fixed_window_va_   = 0;
     uint32_t fixed_window_pa_   = 0;
     uint32_t fixed_window_size_ = 0;
+    MipsConfigCacheability kseg0_fetch_;
+    MipsConfigCacheability kseg0_data_;
 };
 
 }

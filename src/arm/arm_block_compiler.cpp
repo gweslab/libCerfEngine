@@ -274,6 +274,7 @@ void* ArmBlockCompiler::Compile(uint32_t guest_pc) {
     }
     const uint32_t phys_start    = translator_->LastExecPa();
     const bool     entry_tracked = translator_->LastExecTracked();
+    const bool     entry_walked  = translator_->LastExecWalked();
 
     static_assert(kBlockPrivileged == 0u && kBlockUser == 1u);
     const bool     user         = cpu_state_->cpsr.bits.mode == ArmMode::kUser;
@@ -289,6 +290,7 @@ void* ArmBlockCompiler::Compile(uint32_t guest_pc) {
     if (ex != nullptr) {
         if (ex->phys_start == phys_start && SecondPageMapped(ex, guest_pc)) {
             space.JumpCacheInsert(privilege, folded_pc, ex->native_start, ex);
+            cache_->NoteFetch(thumb, folded_pc, ex, entry_walked);
             return ex->native_start;
         }
         const platform::CodeWriteScope write;
@@ -362,10 +364,14 @@ void* ArmBlockCompiler::Compile(uint32_t guest_pc) {
     target.privilege  = privilege;
     target.thumb      = thumb;
 
-    return emitter_->Emit(BlockEmitRequest{&arena, &emit_index, guest_pc, folded_pc,
-                                           tail.actual_guest_address + tail.length - 1u, phys_start,
-                                           privilege, block_ctx_.num_insns, compile_start_ns},
-                          target);
+    uint8_t* const native =
+        emitter_->Emit(BlockEmitRequest{&arena, &emit_index, guest_pc, folded_pc,
+                                        tail.actual_guest_address + tail.length - 1u, phys_start,
+                                        privilege, block_ctx_.num_insns, compile_start_ns},
+                       target);
+    cache_->NoteFetch(thumb, folded_pc, space.jump_cache_blk[IsaBlockSpace::JumpCacheIndex(folded_pc)],
+                      entry_walked);
+    return native;
 }
 
 }

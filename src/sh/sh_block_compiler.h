@@ -48,6 +48,8 @@ private:
     uint32_t            predecessor_va_ = 0;
     uint32_t            tail_split_     = 0;
     uint32_t            tail_page_pa_   = 0;
+    Cacheability        head_cacheability_ = Cacheability::kUnmodeled;
+    Cacheability        tail_cacheability_ = Cacheability::kUnmodeled;
     bool                report_compiles_ = false;
     const ShCpuState*   cpu_state_      = nullptr;
     PhysicalMap*        map_            = nullptr;

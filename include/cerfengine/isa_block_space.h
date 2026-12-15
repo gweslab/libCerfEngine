@@ -22,6 +22,9 @@ constexpr uint32_t kJumpCacheNoKey = 0xFFFFFFFFu;
 
 constexpr uint32_t kJumpCachePageBuckets = 1024;
 
+constexpr uint32_t kJumpCacheTouchedLimit = kJumpCacheSize / 8u;
+constexpr uint32_t kJumpCacheAllTouched   = kJumpCacheTouchedLimit + 1u;
+
 struct JumpCacheEntry {
     uint32_t key[kBlockPrivilegeCount];
     void*    native;
@@ -73,6 +76,10 @@ struct IsaBlockSpace {
     JumpCacheEntry jump_cache[kJumpCacheSize];
     JitBlock*      jump_cache_blk[kJumpCacheSize];
     uint16_t       jump_cache_pages[kJumpCachePageBuckets];
+    uint16_t       jump_cache_touched[kJumpCacheTouchedLimit];
+    uint32_t       jump_cache_listed[kJumpCacheSize / 32u];
+    uint32_t       jump_cache_touched_count = kJumpCacheAllTouched;
+    uint32_t       jump_cache_stamp[kJumpCacheSize]{};
 
     std::vector<JitBlock*> page_heads;
     uint32_t               page_base  = 0;
@@ -108,10 +115,41 @@ struct IsaBlockSpace {
         jump_cache_blk[index] = nullptr;
     }
 
+    void JumpCacheNoteTouched(uint32_t index) {
+        uint32_t&      word = jump_cache_listed[index >> 5];
+        const uint32_t bit  = 1u << (index & 31u);
+        if ((word & bit) != 0u) return;
+        word |= bit;
+        if (jump_cache_touched_count < kJumpCacheTouchedLimit) {
+            jump_cache_touched[jump_cache_touched_count] = static_cast<uint16_t>(index);
+        }
+        if (jump_cache_touched_count < kJumpCacheAllTouched) ++jump_cache_touched_count;
+    }
+
     void JumpCacheFlush() {
-        std::memset(jump_cache, 0, sizeof(jump_cache));
-        std::memset(jump_cache_blk, 0, sizeof(jump_cache_blk));
-        std::memset(jump_cache_pages, 0, sizeof(jump_cache_pages));
+        if (jump_cache_touched_count >= kJumpCacheAllTouched) {
+            std::memset(jump_cache, 0, sizeof(jump_cache));
+            std::memset(jump_cache_blk, 0, sizeof(jump_cache_blk));
+            std::memset(jump_cache_pages, 0, sizeof(jump_cache_pages));
+            std::memset(jump_cache_listed, 0, sizeof(jump_cache_listed));
+        } else {
+            for (uint32_t i = 0; i < jump_cache_touched_count; ++i) {
+                const uint32_t index = jump_cache_touched[i];
+                JumpCacheClearEntry(index);
+                jump_cache_listed[index >> 5] &= ~(1u << (index & 31u));
+            }
+        }
+        jump_cache_touched_count = 0;
+    }
+
+    template <typename Keep>
+    bool JumpCacheRetain(Keep keep) {
+        if (jump_cache_touched_count >= kJumpCacheAllTouched) return false;
+        for (uint32_t i = 0; i < jump_cache_touched_count; ++i) {
+            const uint32_t index = jump_cache_touched[i];
+            if (JumpCacheInserted(jump_cache[index]) && !keep(index)) JumpCacheClearEntry(index);
+        }
+        return true;
     }
 
     void JumpCacheClearPage(uint32_t page_va) {
@@ -153,6 +191,8 @@ struct IsaBlockSpace {
         e.key[privilege]      = folded_va;
         e.native              = native;
         jump_cache_blk[index] = blk;
+        ++jump_cache_stamp[index];
+        JumpCacheNoteTouched(index);
     }
 
     void Initialize(cerfengine::Engine& engine, uint32_t dram_page_base,

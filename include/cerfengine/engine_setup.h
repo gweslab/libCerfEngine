@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "arm/arm_system_host.h"
+#include "cacheability.h"
 #include "calling_convention.h"
 #include "isa.h"
 #include "mips/mips_system_host.h"
@@ -56,6 +57,14 @@ struct ArmFeatures {
 
 enum class MipsIsaLevel : uint32_t { kMips1, kMips3, kMips4 };
 
+struct MipsConfigCacheability {
+    uint32_t     shift     = 0;
+    uint32_t     mask      = 0;
+    Cacheability values[8] = {Cacheability::kUnmodeled, Cacheability::kUnmodeled, Cacheability::kUnmodeled,
+                              Cacheability::kUnmodeled, Cacheability::kUnmodeled, Cacheability::kUnmodeled,
+                              Cacheability::kUnmodeled, Cacheability::kUnmodeled};
+};
+
 struct MipsFeatures {
     MipsIsaLevel isa_level  = MipsIsaLevel::kMips1;
     bool fpu                = false;
@@ -70,6 +79,8 @@ struct MipsFeatures {
     bool cop1_cop2_unusable = false;
     uint32_t device_ip_mask = 0;
     uint32_t phys_addr_mask = 0xFFFFFFFFu;
+    MipsConfigCacheability kseg0_fetch;
+    MipsConfigCacheability kseg0_data;
 };
 
 struct ShFeatures {
@@ -87,6 +98,7 @@ struct Setup {
     bool                  report_block_compiles = false;
     bool                  verify_ir       = false;
     void*                 arm_translation = nullptr;
+    void*                 arm_fetch_tables = nullptr;
     void*                 arm_alignment_fault = nullptr;
     ArmSystemHost*        arm_system      = nullptr;
     const ArmInstructionTiming* arm_timing = nullptr;

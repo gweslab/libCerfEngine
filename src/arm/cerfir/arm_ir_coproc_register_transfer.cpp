@@ -70,15 +70,15 @@ void ContextSwitchWrite(ArmIrContext& c, uint32_t* field, uint32_t mask) {
 void FcsePidWrite(ArmIrContext& c) {
     cerfir::Builder& b   = *c.b;
     ArmMmuState*     mmu = c.block->emit->Mmu()->State();
-    ContextSwitchWrite(c, &mmu->process_id, kArmFcsePidMask);
+    b.HostStore(&mmu->process_id, b.Op2(Op::kAnd, Rt(c), b.Const32(kArmFcsePidMask)), 4u);
     const Ref pid = b.HostLoad(&mmu->process_id, 4u, false);
     const Ref on  = b.HostTest(&mmu->effective_control_register, 1u);
     b.HostStore(&mmu->fcse_fold_id, b.Op3(Op::kSelect, on, pid, b.Const32(0u)), 4u);
 }
 
 void FlushTlbs(ArmIrContext& c) {
-    FastCall(c, reinterpret_cast<const void*>(&ArmMmu::InvalidateAllTlbsHelper), Type::kVoid,
-             c.b->ConstPtr(c.block->emit->Mmu()));
+    FastCall(c, reinterpret_cast<const void*>(&ArmTranslationCache::UtlbInvalidateAllHelper), Type::kVoid,
+             TranslationCache(c));
 }
 
 void ValueSwitch(ArmIrContext& c, const ArmCoprocDecision& dec) {

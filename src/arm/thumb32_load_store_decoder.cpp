@@ -208,8 +208,7 @@ bool Thumb32LoadStoreDecoder::DecodeStoreImmediate8(DecodedInsn* insn,
     const uint32_t rt   = (op >> 12) & 0xFu;
     const uint32_t rn   = (op >> 16) & 0xFu;
     const uint32_t imm8 =  op        & 0xFFu;
-    if (rt == 0xFu || (size != StoreSize::kWord && rt == 13u) ||
-        (w != 0u && rn == rt)) {
+    if (rt == 0xFu || (size != StoreSize::kWord && rt == 13u)) {
         return false;
     }
 

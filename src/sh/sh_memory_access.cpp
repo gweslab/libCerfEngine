@@ -66,14 +66,15 @@ void ShMemoryAccess::RequireAccessible(uint32_t va, ShAccess access) {
     }
 }
 
-bool ShMemoryAccess::TranslateLoad(uint32_t va, uint32_t bytes, uint32_t* pa) {
+bool ShMemoryAccess::TranslateLoad(uint32_t va, uint32_t bytes, uint32_t* pa, Cacheability* cacheability) {
     RequireAligned(va, bytes, ShAccess::kRead);
     if (ShAddressSpace::DirectlyMapped(va)) {
-        *pa = ShAddressSpace::Pa(va);
+        *pa           = ShAddressSpace::Pa(va);
+        *cacheability = mmu_->UntranslatedCacheability(va);
         return true;
     }
     if (bytes == 4u && ShAddressSpace::CacheAddressArray(va)) return false;
-    *pa = TranslateMapped(va, bytes, ShAccess::kRead);
+    *pa = TranslateMapped(va, bytes, ShAccess::kRead, cacheability);
     return true;
 }
 
@@ -87,12 +88,14 @@ bool ShMemoryAccess::TranslateStore(uint32_t va, uint32_t bytes, uint32_t value,
         WriteCacheAddressArray(va, value);
         return false;
     }
-    *pa = TranslateMapped(va, bytes, ShAccess::kWrite);
+    Cacheability cacheability = Cacheability::kUnmodeled;
+    *pa = TranslateMapped(va, bytes, ShAccess::kWrite, &cacheability);
     return true;
 }
 
-uint32_t ShMemoryAccess::TranslateMapped(uint32_t va, uint32_t bytes, ShAccess access) {
-    uint32_t pa = ShAddressSpace::Pa(va);
+uint32_t ShMemoryAccess::TranslateMapped(uint32_t va, uint32_t bytes, ShAccess access, Cacheability* cacheability) {
+    uint32_t pa   = ShAddressSpace::Pa(va);
+    *cacheability = mmu_->UntranslatedCacheability(va);
     if (mmu_->Translates(va)) {
         if (cpu_state_->ldtlb_shadow != 0u) {
             engine_.Halt(HaltReason::kUnimplemented,
@@ -101,7 +104,8 @@ uint32_t ShMemoryAccess::TranslateMapped(uint32_t va, uint32_t bytes, ShAccess a
         }
         ShTranslation t{};
         if (!mmu_->Translate(va, access, cpu_state_->pc, &t)) platform::RaiseUnwind(platform::kGuestUnwindCode);
-        pa = t.pa;
+        pa            = t.pa;
+        *cacheability = t.cacheability;
     } else if (!ShAddressSpace::Paged(va)) {
         engine_.Halt(HaltReason::kUnimplemented,
                      "ShMemoryAccess: %u-byte %s at VA 0x%08X outside P0-P3 and the P4 on-chip I/O space, PC 0x%08X",
@@ -147,9 +151,10 @@ void ShMemoryAccess::EnterMmio(uint32_t va, uint32_t bytes, const char* access) 
 template <uint32_t kBytes, MmioWidth kWidth, ShMemoryMode kMode>
 uint32_t CERFENGINE_FASTCALL ShMemoryAccess::LoadHelper(uint32_t va, ShMemoryAccess* mem) {
     mem->RequireAccessible<kMode>(va, ShAccess::kRead);
-    uint32_t pa = 0u;
-    if (!mem->TranslateLoad(va, kBytes, &pa)) return 0u;
-    if (const uint8_t* host = mem->map_->Read(pa)) {
+    uint32_t     pa           = 0u;
+    Cacheability cacheability = Cacheability::kUnmodeled;
+    if (!mem->TranslateLoad(va, kBytes, &pa, &cacheability)) return 0u;
+    if (const uint8_t* host = mem->map_->Read(pa, cacheability)) {
         if constexpr (kBytes == 4u) return le::U32(host);
         if constexpr (kBytes == 2u) return le::U16(host);
         if constexpr (kBytes == 1u) return host[0];

@@ -4,6 +4,7 @@
 
 namespace cerfengine {
 
+class ArmCoprocSpaceDecoder;
 class NeonUnconditionalDecoder;
 struct DecodedInsn;
 union  ArmOpcode;
@@ -22,6 +23,7 @@ public:
 private:
     const cerfengine::ArmFeatures*       processor_config_           = nullptr;
     NeonUnconditionalDecoder* neon_unconditional_decoder_ = nullptr;
+    ArmCoprocSpaceDecoder*    coproc_decoder_             = nullptr;
 };
 
 }
