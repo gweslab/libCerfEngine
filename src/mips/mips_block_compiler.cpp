@@ -223,7 +223,7 @@ void* MipsBlockCompiler::Compile(uint32_t guest_pc, uint32_t privilege) {
     uint32_t phys_start = 0;
     if (!TranslateEntry(guest_pc, privilege, &phys_start)) return nullptr;
 
-    const uint8_t asid = static_cast<uint8_t>(cpu_state_->cp0_entryhi & 0xFFu);
+    const uint8_t asid = mmu_->AddressSpaceId(cpu_state_);
     const bool outer_global = mmu_->ExecPageGlobal(cpu_state_, guest_pc);
     BlockIndexSet& set = space.indices[privilege];
     JitBlockIndex& idx = set.Index(outer_global, asid);

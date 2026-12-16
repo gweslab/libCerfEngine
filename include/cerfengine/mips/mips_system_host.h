@@ -38,6 +38,8 @@ struct MipsTlbHooks {
     MipsTlbOpFn      write_random  = nullptr;
     MipsTlbOpFn      probe         = nullptr;
     MipsTlbOpFn      read          = nullptr;
+    uint32_t         asid_shift    = 0;
+    uint32_t         asid_mask     = 0;
 };
 
 using MipsEnterExceptionFn    = void (CERFENGINE_FASTCALL*)(void* context, MipsCpuState* st,

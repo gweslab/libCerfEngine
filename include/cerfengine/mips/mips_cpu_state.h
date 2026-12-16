@@ -166,7 +166,7 @@ struct MipsCpuState {
     uint32_t cp0_xcontext;
     uint32_t cp0_ecc;
     uint32_t cp0_cacheerr;
-    uint32_t cp0_pad;
+    uint32_t cp0_cache;
 
     MipsTlbEntry tlb[kMipsTlbMax];
     uint32_t     nb_tlb;

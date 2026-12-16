@@ -3,6 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 
+#if CERFENGINE_BACKEND_X86_WIN32
+#include <setjmp.h>
+#endif
+
 #include <cerfengine/calling_convention.h>
 
 namespace cerfengine::platform {
@@ -65,6 +69,12 @@ struct HostFault {
 #if CERFENGINE_BACKEND_X86_WIN32
 int              FilterDispatchException(void* exception_pointers);
 const HostFault& LastDispatchFault();
+
+struct GuestUnwindTarget {
+    jmp_buf env;
+};
+
+void SetGuestUnwindTarget(GuestUnwindTarget* target);
 #endif
 
 #if CERFENGINE_GUARDED_DISPATCH

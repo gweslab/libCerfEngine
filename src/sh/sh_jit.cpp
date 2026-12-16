@@ -68,8 +68,17 @@ public:
         predecessor_va_ = pc;
 
 #if CERFENGINE_BACKEND_X86_WIN32
+        platform::GuestUnwindTarget unwind_target;
+#pragma warning(suppress : 4611)
+        if (setjmp(unwind_target.env) != 0) {
+            platform::SetGuestUnwindTarget(nullptr);
+            mem_access_->EndMmioAccess();
+            return RunStatus::kRunning;
+        }
+        platform::SetGuestUnwindTarget(&unwind_target);
         __try {
             cerfir::HostEnterBlock(native, cpu_state_);
+            platform::SetGuestUnwindTarget(nullptr);
         } __except (platform::FilterDispatchException(_exception_info())) {
             const platform::HostFault& fault = platform::LastDispatchFault();
             if (fault.code == platform::kHaltUnwindCode) return RunStatus::kHalted;

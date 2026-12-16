@@ -112,8 +112,16 @@ GuestEngine::RunStatus MipsJit::Run() {
 dispatch:
 #if CERFENGINE_BACKEND_X86_WIN32
     {
+        platform::GuestUnwindTarget unwind_target;
+#pragma warning(suppress : 4611)
+        if (setjmp(unwind_target.env) != 0) {
+            platform::SetGuestUnwindTarget(nullptr);
+            return RunStatus::kRunning;
+        }
+        platform::SetGuestUnwindTarget(&unwind_target);
         __try {
             cerfir::HostEnterBlock(native, cpu_state_);
+            platform::SetGuestUnwindTarget(nullptr);
         } __except (platform::FilterDispatchException(_exception_info())) {
             const platform::HostFault& fault = platform::LastDispatchFault();
             if (fault.code == platform::kHaltUnwindCode) return RunStatus::kHalted;
@@ -195,6 +203,8 @@ void MipsJit::SetCoreClockStopped(bool stopped) {
 void MipsJit::FlushTranslationCache() { cache_->Flush(); }
 
 void MipsJit::DropPhysicalRange(uint32_t pa, uint32_t bytes) { map_->InvalidateRange(pa, bytes); }
+
+void MipsJit::InvalidateOnRamWrite(uint8_t* host, uint32_t size) { cache_->InvalidateOnRamWrite(host, size); }
 
 void MipsJit::SetDmaRegion(uint32_t pa, uint32_t size) {
     cache_->AddDmaRegion(pa, size);

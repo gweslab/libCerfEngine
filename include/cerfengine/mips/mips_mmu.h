@@ -81,6 +81,10 @@ public:
         return kseg0.values[(st->cp0_config >> kseg0.shift) & kseg0.mask];
     }
 
+    uint8_t AddressSpaceId(const MipsCpuState* st) const {
+        return static_cast<uint8_t>((st->cp0_entryhi >> tlb_.asid_shift) & tlb_.asid_mask);
+    }
+
     bool ExecPageGlobal(MipsCpuState* st, uint32_t va) {
         if (MipsSeg::IsUnmapped(va)) {
             return true;

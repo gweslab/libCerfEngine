@@ -33,6 +33,7 @@ public:
 
     void SetExternalInterruptLevel(uint32_t ip_mask);
     void SetFixedWindow(uint32_t va, uint32_t pa, uint32_t size);
+    void InvalidateOnRamWrite(uint8_t* host, uint32_t size);
     void OnStateRestored();
     void PrepareStateSave();
 

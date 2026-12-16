@@ -19,7 +19,19 @@ void FreeExecutable(void* base, size_t) {
     VirtualFree(base, 0, MEM_RELEASE);
 }
 
+namespace {
+
+thread_local GuestUnwindTarget* t_guest_unwind_target = nullptr;
+
+}
+
+void SetGuestUnwindTarget(GuestUnwindTarget* target) {
+    t_guest_unwind_target = target;
+}
+
 void RaiseUnwind(uint32_t code) {
+    GuestUnwindTarget* const target = t_guest_unwind_target;
+    if (code == kGuestUnwindCode && target != nullptr) longjmp(target->env, 1);
     RaiseException(code, EXCEPTION_NONCONTINUABLE, 0, nullptr);
     std::abort();
 }
@@ -60,6 +72,7 @@ const HostFault& LastDispatchFault() {
 }
 
 int FilterDispatchException(void* exception_pointers) {
+    t_guest_unwind_target = nullptr;
     HostFault&                fault = t_dispatch_fault;
     const EXCEPTION_POINTERS* ep  = static_cast<const EXCEPTION_POINTERS*>(exception_pointers);
     const EXCEPTION_RECORD*   rec = ep->ExceptionRecord;
