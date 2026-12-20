@@ -147,13 +147,13 @@ CERFENGINE_FORCEINLINE cerfir::Ref MipsIrFastcall(MipsIrContext& c, const void* 
 
 CERFENGINE_FORCEINLINE void MipsIrCdecl(MipsIrContext& c, const void* fn, cerfir::Ref a,
                                         cerfir::Ref b, cerfir::Ref c3) {
-    c.b->Call(cerfir::CallSpec{fn, cerfir::CallConv::kCdecl, cerfir::Type::kVoid}, a, b, c3);
+    c.b->Call(cerfir::CdeclVoidCall(fn), a, b, c3);
 }
 
 CERFENGINE_FORCEINLINE void MipsIrCdeclConst(MipsIrContext& c, const void* fn, uint32_t num_args,
                                              cerfir::CallArg a0, cerfir::CallArg a1,
                                              cerfir::CallArg a2) {
-    c.b->CallConst(cerfir::CallSpec{fn, cerfir::CallConv::kCdecl, cerfir::Type::kVoid}, num_args,
+    c.b->CallConst(cerfir::CdeclVoidCall(fn), num_args,
                    a0, a1, a2, 0u);
 }
 

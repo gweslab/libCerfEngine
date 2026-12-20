@@ -16,8 +16,4 @@ cerfir::CallDesc ShIrHostCall(const void* fn, uint8_t num_args) {
     return cerfir::CallDesc{fn, cerfir::CallConv::kCdecl, num_args};
 }
 
-cerfir::CallSpec ShIrHostCallConst(const void* fn) {
-    return cerfir::CallSpec{fn, cerfir::CallConv::kCdecl, cerfir::Type::kVoid};
-}
-
 }

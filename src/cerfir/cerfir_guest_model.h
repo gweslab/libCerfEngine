@@ -43,6 +43,17 @@ struct BlockLink {
     int32_t        jump_cache_key_disp = 0;
     uint32_t       privilege           = 0;
     bool           translation_off     = false;
+
+    void Bind(JitBlockIndex* block_index, JitBlock* block, uint32_t key, uint32_t phys, const void* cache,
+              int32_t key_disp, uint32_t block_privilege) {
+        index               = block_index;
+        self                = block;
+        key_start           = key;
+        phys_start          = phys;
+        jump_cache          = cache;
+        jump_cache_key_disp = key_disp;
+        privilege           = block_privilege;
+    }
 };
 
 struct SoftTlbModel {

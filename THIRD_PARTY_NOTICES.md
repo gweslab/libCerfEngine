@@ -16,3 +16,4 @@
 - **[sh3-emu](https://github.com/Gadgetoid/sh3-emu)** - Phil Howard
 - **[GNU Binutils](https://www.gnu.org/software/binutils/)**
 - **[GDB](https://www.sourceware.org/gdb/)**
+- **[86Box](https://86box.net/)**

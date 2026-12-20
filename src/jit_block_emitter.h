@@ -5,6 +5,9 @@
 
 #include <cerfengine/engine.h>
 #include <cerfengine/isa_block_space.h>
+#include <cerfengine/jit_block.h>
+
+#include "host_platform.h"
 
 namespace cerfengine {
 
@@ -53,6 +56,21 @@ public:
     void OnReady() override;
 
     uint8_t* Emit(const BlockEmitRequest& request, BlockEmitTarget& target);
+
+    template <typename Valid>
+    static JitBlock* ReuseIndexed(IsaBlockSpace& space, JitBlockIndex& idx, uint32_t privilege, uint32_t key,
+                                  bool cache_split_native, Valid&& valid) {
+        JitBlock* ex = idx.FindExact(key);
+        if (ex == nullptr) return nullptr;
+        if (valid(*ex)) {
+            space.JumpCacheInsert(privilege, key,
+                                  cache_split_native || ex->index_split == 0u ? ex->native_start : nullptr, ex);
+            return ex;
+        }
+        const platform::CodeWriteScope write;
+        space.RemoveBlock(ex);
+        return nullptr;
+    }
 
 private:
     size_t GenerateChecked(const BlockEmitRequest& request, BlockEmitTarget& target, JitBlock* stored,

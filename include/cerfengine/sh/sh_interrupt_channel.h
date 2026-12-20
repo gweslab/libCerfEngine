@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 
+#include "../chain_exit_requests.h"
 #include "../engine.h"
 
 namespace cerfengine {
@@ -49,7 +50,7 @@ private:
     ShCpu*                cpu_           = nullptr;
     ShCpuState*           cpu_state_     = nullptr;
     GuestIdleWait*        idle_          = nullptr;
-    HostRequestChannel*   host_requests_ = nullptr;
+    ChainExitRequests     exits_;
 };
 
 }

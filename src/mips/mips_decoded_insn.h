@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include <cerfengine/jit_block.h>
-#include <cerfengine/mips/mips_insn_kind.h>
+#include "mips_insn_kind.h"
 
 namespace cerfengine {
 

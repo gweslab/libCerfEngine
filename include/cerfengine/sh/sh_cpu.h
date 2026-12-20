@@ -2,6 +2,7 @@
 
 #include "../calling_convention.h"
 #include "../engine.h"
+#include "../pending_reset_kind.h"
 #include "sh_cpu_state.h"
 
 #include <atomic>
@@ -22,9 +23,8 @@ public:
 
     void        ResetState(ShResetKind kind);
     void        ReportResetKind(ShResetKind kind);
-    void        SetPendingResetKind(ShResetKind kind);
-    ShResetKind TakePendingResetKind();
-    ShResetKind PendingResetKind() const { return pending_reset_kind_.load(std::memory_order_acquire); }
+    PendingResetKind<ShResetKind>&       PendingReset() { return pending_reset_; }
+    const PendingResetKind<ShResetKind>& PendingReset() const { return pending_reset_; }
     void        WriteSr(uint32_t value);
     bool        BlocksExceptions() const { return (state_.sr & kShSrBl) != 0u; }
     void EnterInterrupt(uint32_t intevt);
@@ -44,7 +44,7 @@ private:
     ShCpuState               state_{};
     uint32_t                 sr_writable_ = kShSrWritableSh3;
     uint32_t                 rte_sr_      = 0;
-    std::atomic<ShResetKind> pending_reset_kind_{ShResetKind::kPowerOn};
+    PendingResetKind<ShResetKind> pending_reset_{ShResetKind::kPowerOn};
 };
 
 }

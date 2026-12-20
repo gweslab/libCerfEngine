@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "engine.h"
+#include "unwind_rollback.h"
 
 namespace cerfengine {
 
@@ -28,7 +29,11 @@ public:
 
     virtual void DropPhysicalRange(uint32_t pa, uint32_t bytes) = 0;
 
-    virtual void SetResetPending(bool is_resume) = 0;
+    void SetResetPending(bool is_resume) {
+        engine_.Host().OnResetRequested(is_resume);
+        if (!is_resume) engine_.Host().OnRebootRequested();
+        RequestResetDelivery();
+    }
 
     virtual void EnterDeepSleep() = 0;
 
@@ -50,6 +55,22 @@ public:
     virtual void SetHostChainExit(bool) {}
 
     virtual void SettleRestartPoint() {}
+
+protected:
+    virtual void RequestResetDelivery() = 0;
+
+    template <typename Cpu, typename Channel>
+    void DeliverPendingReset(Cpu& cpu, Channel& channel) {
+        channel.ClearResetRequest();
+        const auto     kind = cpu.PendingReset().Take();
+        UnwindRollback still_pending([&cpu, &channel, kind] {
+            cpu.PendingReset().Set(kind);
+            channel.RequestReset();
+        });
+        cpu.ResetState(kind);
+        engine_.Host().OnResetDelivered();
+        still_pending.Commit();
+    }
 };
 
 }

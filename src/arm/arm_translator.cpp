@@ -296,9 +296,7 @@ std::optional<uint8_t*> ArmTranslator::PeekDataTlb(uint32_t va) const {
 uint8_t* ArmTranslator::PeekVaToHost(uint32_t va) {
     const ArmMmuState& st = *state_;
     if (!st.effective_control_register.bits.m) {
-        const uint32_t pa = ArmFcseFold(va, st.fcse_fold_id);
-        uint8_t* ram = map_->PeekWrite(pa);
-        return ram ? ram : map_->PeekRead(pa, Cacheability::kCached);
+        return map_->PeekHost(ArmFcseFold(va, st.fcse_fold_id));
     }
 
     if (std::optional<uint8_t*> tlb = PeekDataTlb(va)) return *tlb;
@@ -308,8 +306,7 @@ uint8_t* ArmTranslator::PeekVaToHost(uint32_t va) {
                             st.effective_control_register.word, &pa)) {
         return nullptr;
     }
-    uint8_t* ram = map_->PeekWrite(pa);
-    return ram ? ram : map_->PeekRead(pa, Cacheability::kCached);
+    return map_->PeekHost(pa);
 }
 
 bool ArmTranslator::PeekVaToPa(uint32_t va, uint32_t* pa) {

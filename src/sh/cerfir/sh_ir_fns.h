@@ -22,7 +22,6 @@ void        ShIrLinkProcedure(ShIrContext& c);
 
 uint32_t         ShIrRestartPc(const ShIrContext& c);
 cerfir::CallDesc ShIrHostCall(const void* fn, uint8_t num_args);
-cerfir::CallSpec ShIrHostCallConst(const void* fn);
 
 void ShIrTranslateMovPcRel(ShIrContext& c);
 void ShIrTranslateMov(ShIrContext& c);

@@ -53,7 +53,7 @@ public:
 
     void FlushTranslationCache() override;
     void DropPhysicalRange(uint32_t pa, uint32_t bytes) override;
-    void SetResetPending(bool is_resume) override;
+    void RequestResetDelivery() override;
     void EnterDeepSleep() override;
     void ExitDeepSleep() override;
     void EnterIdleWait() override;

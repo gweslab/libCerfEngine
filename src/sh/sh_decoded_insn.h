@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include <cerfengine/sh/sh_insn_kind.h>
+#include "sh_insn_kind.h"
 
 namespace cerfengine {
 

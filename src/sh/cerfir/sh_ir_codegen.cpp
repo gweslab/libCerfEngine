@@ -140,7 +140,7 @@ void CERFENGINE_CDECL ShIrCodegen::TraceDispatchPcHelper(ShIrCodegen* codegen, u
 }
 
 void ShIrCodegen::EmitPcHelperCall(cerfir::Builder& b, PcHelper helper, uint32_t guest_pc) {
-    b.CallConst(ShIrHostCallConst(reinterpret_cast<const void*>(helper)), 2u, cerfir::CallHostAddress(this),
+    b.CallConst(cerfir::CdeclVoidCall(reinterpret_cast<const void*>(helper)), 2u, cerfir::CallHostAddress(this),
                 guest_pc, 0u, 0u);
 }
 

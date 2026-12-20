@@ -175,14 +175,10 @@ void* ShBlockCompiler::Compile(uint32_t pc) {
     BlockIndexSet& set        = space.indices[mode];
     JitBlockIndex& idx        = set.Index(start.global, asid);
 
-    if (JitBlock* ex = idx.FindExact(pc)) {
-        if (ex->native_start != nullptr && ex->phys_start == phys_start && TailStillMapped(ex)) {
-            space.JumpCacheInsert(mode, pc, ex->index_split != 0u ? nullptr : ex->native_start, ex);
-            return ex->native_start;
-        }
-        const platform::CodeWriteScope write;
-        space.RemoveBlock(ex);
-    }
+    const JitBlock* reused = JitBlockEmitter::ReuseIndexed(space, idx, mode, pc, false, [&](const JitBlock& blk) {
+        return blk.phys_start == phys_start && TailStillMapped(&blk);
+    });
+    if (reused != nullptr) return reused->native_start;
 
     const uint64_t start_ns = report_compiles_ ? SteadyClockNs() : 0u;
     head_cacheability_      = start.cacheability;
@@ -207,15 +203,9 @@ void* ShBlockCompiler::Compile(uint32_t pc) {
 
         size_t Generate(JitBlock* stored, uint8_t* code, uint8_t* code_end) override {
             cerfir::BlockLink& l = self->link_;
-            l.index               = idx;
-            l.self                = stored;
-            l.key_start           = pc;
-            l.phys_start          = phys_start;
-            l.native_start        = code;
-            l.granule_bytes       = kPageBytes;
-            l.jump_cache          = space->jump_cache;
-            l.jump_cache_key_disp = JumpCacheKeyDisp(mode);
-            l.privilege           = memory_mode;
+            l.Bind(idx, stored, pc, phys_start, space->jump_cache, JumpCacheKeyDisp(mode), memory_mode);
+            l.native_start  = code;
+            l.granule_bytes = kPageBytes;
             return self->codegen_->Generate(self->insns_, count, &l, code, code_end);
         }
         void FlushCache() override { self->cache_->Flush(); }

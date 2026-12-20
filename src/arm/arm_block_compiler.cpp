@@ -286,15 +286,13 @@ void* ArmBlockCompiler::Compile(uint32_t guest_pc) {
     BlockIndexSet& set          = space.indices[privilege];
     JitBlockIndex& idx          = set.Index(outer_global, asid);
 
-    JitBlock* ex = idx.FindExact(folded_pc);
-    if (ex != nullptr) {
-        if (ex->phys_start == phys_start && SecondPageMapped(ex, guest_pc)) {
-            space.JumpCacheInsert(privilege, folded_pc, ex->native_start, ex);
-            cache_->NoteFetch(thumb, folded_pc, ex, entry_walked);
-            return ex->native_start;
-        }
-        const platform::CodeWriteScope write;
-        space.RemoveBlock(ex);
+    JitBlock* reused =
+        JitBlockEmitter::ReuseIndexed(space, idx, privilege, folded_pc, true, [&](const JitBlock& blk) {
+            return blk.phys_start == phys_start && SecondPageMapped(&blk, guest_pc);
+        });
+    if (reused != nullptr) {
+        cache_->NoteFetch(thumb, folded_pc, reused, entry_walked);
+        return reused->native_start;
     }
 
     const uint64_t compile_start_ns = report_compiles_ ? SteadyClockNs() : 0u;
@@ -335,17 +333,12 @@ void* ArmBlockCompiler::Compile(uint32_t guest_pc) {
 
         size_t Generate(JitBlock* stored, uint8_t* code, uint8_t* code_end) override {
             ArmBlockCompiler& c                 = *self;
-            c.link_.index                       = idx;
-            c.link_.self                        = stored;
-            c.link_.key_start                   = folded_pc;
-            c.link_.phys_start                  = phys_start;
+            c.link_.Bind(idx, stored, folded_pc, phys_start, space->jump_cache, c.jump_cache_key_disp_[privilege],
+                         privilege);
             c.link_.fold_value                  = mmu_state->fcse_fold_id;
             c.link_.mode_set                    = thumb;
-            c.link_.jump_cache                  = space->jump_cache;
             c.link_.other_mode_jump_cache       = c.cache_->Space(!thumb).jump_cache;
             c.link_.probe_routine               = c.ir_codegen_->ProbeRoutine(thumb, privilege);
-            c.link_.jump_cache_key_disp         = c.jump_cache_key_disp_[privilege];
-            c.link_.privilege                   = privilege;
             c.link_.translation_off             = mmu_state->effective_control_register.bits.m == 0u;
             c.block_ctx_.thumb                  = thumb;
             c.block_ctx_.alignment_checked      = mmu_state->effective_control_register.bits.a != 0u;

@@ -5,8 +5,7 @@
 namespace cerfengine {
 
 void ArmIrUnimplementedHalt(ArmIrContext& c, const void* helper, uint32_t info) {
-    const cerfir::CallSpec halt{helper, cerfir::CallConv::kCdecl, cerfir::Type::kVoid};
-    c.b->CallConst(halt, 4u, cerfir::CallHostAddress(c.block->emit->UnimplementedHalt()),
+    c.b->CallConst(cerfir::CdeclVoidCall(helper), 4u, cerfir::CallHostAddress(c.block->emit->UnimplementedHalt()),
                    c.d->guest_address, info, c.block->thumb ? 1u : 0u);
     c.b->ExitDispatcher();
 }

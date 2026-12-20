@@ -8,6 +8,7 @@ namespace cerfengine {
 
 struct MipsCpuState;
 struct ShCpuState;
+struct X86CpuState;
 
 struct DramRegion {
     uint32_t pa_base;
@@ -43,6 +44,7 @@ public:
     virtual void OnArmPcTrace(uint32_t pc, const uint32_t* gprs, uint32_t cpsr)   = 0;
     virtual void OnMipsPcTrace(uint32_t pc, const MipsCpuState* state)            = 0;
     virtual void OnShPcTrace(uint32_t pc, const ShCpuState* state)                = 0;
+    virtual void OnX86PcTrace(uint32_t pc, const X86CpuState* state)              = 0;
 
     [[noreturn]] virtual void Panic(const char* message)                    = 0;
     virtual void Log(LogChannel channel, const char* text)                  = 0;

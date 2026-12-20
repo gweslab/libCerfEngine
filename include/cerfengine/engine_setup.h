@@ -9,6 +9,9 @@
 #include "mips/mips_system_host.h"
 #include "mmio_bus_host.h"
 #include "physical_memory_host.h"
+#include "x86/x86_interrupt_host.h"
+#include "x86/x86_port_host.h"
+#include "x86/x86_smm_host.h"
 
 namespace cerfengine {
 
@@ -87,11 +90,21 @@ struct ShFeatures {
     bool dsp = false;
 };
 
+struct X86Features {
+    uint32_t reset_edx        = 0;
+    uint32_t cpuid_max_leaf   = 0;
+    uint32_t cpuid_vendor_ebx = 0;
+    uint32_t cpuid_vendor_edx = 0;
+    uint32_t cpuid_vendor_ecx = 0;
+    uint32_t cpuid_features   = 0;
+};
+
 struct Setup {
     Isa                   isa             = Isa::kArm;
     ArmFeatures           arm;
     MipsFeatures          mips;
     ShFeatures            sh;
+    X86Features           x86;
     EngineHost*           host            = nullptr;
     void*                 memory          = nullptr;
     MmioBusBinding        mmio;
@@ -105,6 +118,9 @@ struct Setup {
     MipsTlbHooks          mips_tlb;
     MipsExceptionHooks    mips_exception;
     MipsSystemHost*       mips_system     = nullptr;
+    X86PortHooks          x86_ports;
+    X86SmmHooks           x86_smm;
+    X86InterruptAckHooks  x86_interrupt_ack;
 };
 
 }

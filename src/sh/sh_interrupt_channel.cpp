@@ -16,9 +16,8 @@ void ShInterruptChannel::OnReady() {
     cpu_           = &engine_.Get<ShCpu>();
     cpu_state_     = cpu_->State();
     idle_          = &engine_.Get<GuestIdleWait>();
-    host_requests_ = &engine_.Get<HostRequestChannel>();
-    host_requests_->SetKick(
-        [this] { idle_->SetExitBit(cpu_state_->chain_exit_request, kShChainExitHostRequest, true); });
+    exits_.Bind(*idle_, engine_.Get<HostRequestChannel>(), cpu_state_->chain_exit_request,
+                ChainExitBits{kShChainExitHost, kShChainExitHostRequest, kShChainExitReset});
 }
 
 void ShInterruptChannel::SetHost(ShInterruptHost* host) {
@@ -38,31 +37,19 @@ void ShInterruptChannel::PublishLevel(uint32_t level, bool ignores_block) {
     if (level > (prev & ~kShSrBl)) idle_->Signal();
 }
 
-void ShInterruptChannel::SetHostExit(bool requested) {
-    idle_->SetExitBit(cpu_state_->chain_exit_request, kShChainExitHost, requested);
-}
+void ShInterruptChannel::SetHostExit(bool requested) { exits_.SetHostExit(requested); }
 
-bool ShInterruptChannel::HostExitRequested() const {
-    return (std::atomic_ref<uint32_t>(cpu_state_->chain_exit_request).load(std::memory_order_acquire) &
-            kShChainExitHost) != 0u;
-}
+bool ShInterruptChannel::HostExitRequested() const { return exits_.HostExitRequested(); }
 
-void ShInterruptChannel::RequestReset() {
-    idle_->SetExitBit(cpu_state_->chain_exit_request, kShChainExitReset, true);
-}
+void ShInterruptChannel::RequestReset() { exits_.SetResetRequest(true); }
 
-bool ShInterruptChannel::ResetRequested() const {
-    return (std::atomic_ref<uint32_t>(cpu_state_->chain_exit_request).load(std::memory_order_acquire) &
-            kShChainExitReset) != 0u;
-}
+bool ShInterruptChannel::ResetRequested() const { return exits_.ResetRequested(); }
 
-void ShInterruptChannel::ClearResetRequest() {
-    idle_->SetExitBit(cpu_state_->chain_exit_request, kShChainExitReset, false);
-}
+void ShInterruptChannel::ClearResetRequest() { exits_.SetResetRequest(false); }
 
 void ShInterruptChannel::OnCpuStateRestored(bool reset_pending) {
     idle_->SetExitBit(cpu_state_->chain_exit_request, kShChainExitSleep, cpu_state_->sleeping != kShSleepNone);
-    idle_->SetExitBit(cpu_state_->chain_exit_request, kShChainExitReset, reset_pending);
+    exits_.SetResetRequest(reset_pending);
 }
 
 bool ShInterruptChannel::AcceptInterrupt(uint32_t sr) {
@@ -75,21 +62,14 @@ bool ShInterruptChannel::AcceptInterrupt(uint32_t sr) {
 }
 
 void ShInterruptChannel::DeliverPending() {
-    constexpr uint32_t        kDelivered = kShChainExitInterrupt | kShChainExitHostRequest;
     std::atomic_ref<uint32_t> chain_exit(cpu_state_->chain_exit_request);
-    if ((chain_exit.load(std::memory_order_acquire) & kDelivered) != 0u) {
-        const uint32_t taken = chain_exit.fetch_and(~kDelivered, std::memory_order_acq_rel);
-        if ((taken & kShChainExitHostRequest) != 0u) host_requests_->RunListeners();
-    }
+    const uint32_t            pending = chain_exit.load(std::memory_order_acquire);
+    if ((pending & kShChainExitInterrupt) != 0u) chain_exit.fetch_and(~kShChainExitInterrupt, std::memory_order_acq_rel);
+    if ((pending & kShChainExitHostRequest) != 0u) exits_.RunHostRequests();
     AcceptInterrupt(cpu_state_->sr);
 }
 
-void ShInterruptChannel::TakeHostRequest() {
-    std::atomic_ref<uint32_t> chain_exit(cpu_state_->chain_exit_request);
-    if ((chain_exit.fetch_and(~kShChainExitHostRequest, std::memory_order_acq_rel) & kShChainExitHostRequest) != 0u) {
-        host_requests_->RunListeners();
-    }
-}
+void ShInterruptChannel::TakeHostRequest() { exits_.RunHostRequests(); }
 
 bool ShInterruptChannel::LevelEndsSleep(uint32_t level) const {
     return ShSrAcceptsInterrupt(cpu_state_->sr & ~kShSrBl, level);

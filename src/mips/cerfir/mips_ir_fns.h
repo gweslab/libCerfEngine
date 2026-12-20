@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include <cerfengine/mips/mips_insn_kind.h>
+#include "../mips_insn_kind.h"
 
 #include "mips_ir_context.h"
 

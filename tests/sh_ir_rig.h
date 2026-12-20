@@ -2,9 +2,9 @@
 
 #include "test_host.h"
 
+#include <cerfengine/bus_master_coherence.h>
 #include <cerfengine/guest_engine.h>
 #include <cerfengine/host_request_channel.h>
-#include <cerfengine/sh/sh_bus_master_coherence.h>
 #include <cerfengine/sh/sh_cpu.h>
 #include <cerfengine/sh/sh_cpu_state.h>
 #include <cerfengine/sh/sh_interrupt_channel.h>
@@ -215,7 +215,7 @@ public:
     template <class T>
     T& EngineService() { return engine_->Get<T>(); }
     cerfengine::ShMmu&                Mmu() { return EngineService<cerfengine::ShMmu>(); }
-    cerfengine::ShBusMasterCoherence& BusMasterCoherence() { return EngineService<cerfengine::ShBusMasterCoherence>(); }
+    cerfengine::BusMasterCoherence&   BusMasterCoherence() { return EngineService<cerfengine::BusMasterCoherence>(); }
     cerfengine::ShInterruptChannel&   Interrupts() { return EngineService<cerfengine::ShInterruptChannel>(); }
     cerfengine::HostRequestChannel&   HostRequests() { return EngineService<cerfengine::HostRequestChannel>(); }
     const cerfengine::ShCpuState& State() const { return *cpu_->State(); }

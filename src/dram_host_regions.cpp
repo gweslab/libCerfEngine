@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstdio>
 
-#include <cerfengine/physical_map.h>
 #include <cerfengine/physical_memory_host.h>
 
 namespace cerfengine {
@@ -29,8 +28,7 @@ bool DramHostRegions::Validate(const std::vector<DramRegion>& dram, void* memory
         return false;
     }
     for (const DramRegion& r : dram) {
-        PhysicalPage page;
-        if (host::PhysicalTranslate(memory, r.pa_base, false, page) == nullptr || (r.size & 0xFFFu) != 0u) {
+        if (host::PhysicalStorage(memory, r.pa_base) == nullptr || (r.size & 0xFFFu) != 0u) {
             std::snprintf(text, sizeof(text), "DRAM pa=0x%08X size=0x%X is not a page-multiple backed region",
                           r.pa_base, r.size);
             error = text;
@@ -41,9 +39,9 @@ bool DramHostRegions::Validate(const std::vector<DramRegion>& dram, void* memory
 }
 
 void DramHostRegions::OnReady() {
-    PhysicalMap&                  map  = engine_.Get<PhysicalMap>();
-    const std::vector<DramRegion> dram = engine_.Host().CachedDramRegions();
-    for (const DramRegion& r : dram) table_.Add(r, map.PeekRead(r.pa_base, Cacheability::kCached));
+    void* const                   memory = engine_.GetSetup().memory;
+    const std::vector<DramRegion> dram   = engine_.Host().CachedDramRegions();
+    for (const DramRegion& r : dram) table_.Add(r, host::PhysicalStorage(memory, r.pa_base));
     span_ = Span(dram);
 }
 

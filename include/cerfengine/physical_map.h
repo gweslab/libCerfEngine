@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "cacheability.h"
 #include "engine.h"
@@ -31,6 +32,17 @@ public:
     uint8_t* PeekRead(uint32_t pa, Cacheability cacheability) const { return Peek<false>(pa, cacheability); }
     uint8_t* PeekFetch(uint32_t pa, Cacheability cacheability) const { return Peek<true>(pa, cacheability); }
     uint8_t* PeekWrite(uint32_t pa) const;
+
+    uint8_t* PeekHost(uint32_t pa) const {
+        uint8_t* w = PeekWrite(pa);
+        return w ? w : PeekRead(pa, Cacheability::kCached);
+    }
+
+    std::optional<uint8_t*> PeekHostRead(uint32_t pa) const {
+        uint8_t* host = PeekRead(pa, Cacheability::kCached);
+        if (!host) return std::nullopt;
+        return host;
+    }
 
     void Invalidate();
     void InvalidateRange(uint32_t pa, uint32_t bytes);

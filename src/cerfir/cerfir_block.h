@@ -150,6 +150,8 @@ struct CallSpec {
     uint32_t    pc       = 0;
 };
 
+constexpr CallSpec CdeclVoidCall(const void* fn) { return CallSpec{fn, CallConv::kCdecl, Type::kVoid}; }
+
 [[noreturn]] void BlockLimitExceeded(const char* what);
 
 constexpr uint8_t kValueSkip          = 1u << 3;

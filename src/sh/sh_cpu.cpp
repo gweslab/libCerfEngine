@@ -51,13 +51,6 @@ void ShCpu::ReportResetKind(ShResetKind kind) {
     state_.expevt = ResetExpevt(kind);
 }
 
-void ShCpu::SetPendingResetKind(ShResetKind kind) {
-    pending_reset_kind_.store(kind, std::memory_order_release);
-}
-
-ShResetKind ShCpu::TakePendingResetKind() {
-    return pending_reset_kind_.exchange(ShResetKind::kPowerOn, std::memory_order_acq_rel);
-}
 
 void ShCpu::WriteSr(uint32_t value) {
     const uint32_t sr = value & sr_writable_;

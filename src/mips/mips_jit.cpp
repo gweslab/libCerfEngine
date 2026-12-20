@@ -178,9 +178,7 @@ void MipsJit::OnStateRestored() {
     mmu_->ArmErlMap();
 }
 
-void MipsJit::SetResetPending(bool is_resume) {
-    host_->OnResetRequested(is_resume);
-    if (!is_resume) host_->OnRebootRequested();
+void MipsJit::RequestResetDelivery() {
     channel_->RequestDispatch(MipsInterruptChannel::kDispatchReset);
 }
 
@@ -217,9 +215,7 @@ std::optional<uint8_t*> MipsJit::PeekGuestVa(uint32_t va) {
         MipsTlbResult::kMatch) {
         return std::nullopt;
     }
-    uint8_t* host = map_->PeekRead(pa, Cacheability::kCached);
-    if (!host) return std::nullopt;
-    return host;
+    return map_->PeekHostRead(pa);
 }
 
 uint8_t* MipsJit::ResolveGuestVaToHost(uint32_t va) {
@@ -229,8 +225,7 @@ uint8_t* MipsJit::ResolveGuestVaToHost(uint32_t va) {
         MipsTlbResult::kMatch) {
         return nullptr;
     }
-    uint8_t* w = map_->PeekWrite(pa);
-    return w ? w : map_->PeekRead(pa, Cacheability::kCached);
+    return map_->PeekHost(pa);
 }
 
 bool MipsJit::ResolveGuestVaToPa(uint32_t va, uint32_t* pa) {

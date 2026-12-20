@@ -75,6 +75,16 @@ public:
         for (size_t i = 0; i < count; ++i) cerfengine::le::Put32(out + i * 4u, words[i]);
     }
 
+    void LoadBytes(uint32_t pa, const uint8_t* bytes, size_t count) {
+        TEST_CHECK(pa >= ram_base_ && pa - ram_base_ + count <= ram_.size());
+        std::memcpy(data_ + (pa - ram_base_), bytes, count);
+    }
+
+    uint32_t ReadWord32(uint32_t pa) const {
+        TEST_CHECK(pa >= ram_base_ && pa - ram_base_ + 4u <= ram_.size());
+        return cerfengine::le::U32(data_ + (pa - ram_base_));
+    }
+
     struct MmioAccess {
         uint32_t pa;
         uint32_t value;
@@ -164,6 +174,7 @@ public:
     void OnArmPcTrace(uint32_t pc, const uint32_t*, uint32_t) override { CountTrace(pc); }
     void OnMipsPcTrace(uint32_t pc, const cerfengine::MipsCpuState*) override { CountTrace(pc); }
     void OnShPcTrace(uint32_t pc, const cerfengine::ShCpuState*) override { CountTrace(pc); }
+    void OnX86PcTrace(uint32_t pc, const cerfengine::X86CpuState*) override { CountTrace(pc); }
 
     [[noreturn]] void Panic(const char* message) override {
         if (on_panic_) on_panic_(message);
@@ -193,6 +204,12 @@ public:
             page.write = self->ram_read_only_ ? nullptr : first;
         }
         if (write && self->ram_read_only_) return nullptr;
+        return self->Backing(pa);
+    }
+
+    static const uint8_t* PhysicalStorage(void* context, uint32_t pa) {
+        TestHost* self = static_cast<TestHost*>(context);
+        if (const uint8_t* rom = self->RomBacking(pa)) return rom;
         return self->Backing(pa);
     }
 

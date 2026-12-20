@@ -8,6 +8,10 @@ uint8_t* CERFENGINE_FASTCALL PhysicalTranslate(void* context, uint32_t pa, bool 
     return TestHost::PhysicalTranslate(context, pa, write, page);
 }
 
+const uint8_t* CERFENGINE_FASTCALL PhysicalStorage(void* context, uint32_t pa) {
+    return TestHost::PhysicalStorage(context, pa);
+}
+
 bool CERFENGINE_FASTCALL MmioFindRoute(void* context, uint32_t pa, MmioRoute& route) {
     return TestHost::MmioFindRoute(context, pa, route);
 }

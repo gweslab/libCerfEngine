@@ -60,7 +60,7 @@ class DramHostRegions : public EngineService {
 public:
     using EngineService::EngineService;
 
-    static bool     Serves(Isa isa) { return isa == Isa::kMips || isa == Isa::kSh; }
+    static bool     Serves(Isa isa) { return isa == Isa::kMips || isa == Isa::kSh || isa == Isa::kX86; }
     static DramSpan Span(const std::vector<DramRegion>& dram);
     static bool     Validate(const std::vector<DramRegion>& dram, void* memory, std::string& error);
 

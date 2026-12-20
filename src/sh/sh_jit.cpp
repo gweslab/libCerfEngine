@@ -33,7 +33,6 @@ public:
         cpu_         = &engine_.Get<ShCpu>();
         cpu_state_   = cpu_->State();
         cache_       = &engine_.Get<ShTranslationCache>();
-        host_        = &engine_.Host();
         compiler_    = &engine_.Get<ShBlockCompiler>();
         map_         = &engine_.Get<PhysicalMap>();
         block_entry_ = &engine_.Get<GuardedBlockEntry>();
@@ -129,16 +128,13 @@ public:
     std::optional<uint8_t*> PeekGuestVa(uint32_t va) override {
         uint32_t pa = 0u;
         if (!HostPa(va, &pa)) return std::nullopt;
-        uint8_t* host = map_->PeekRead(pa, Cacheability::kCached);
-        if (!host) return std::nullopt;
-        return host;
+        return map_->PeekHostRead(pa);
     }
 
     uint8_t* ResolveGuestVaToHost(uint32_t va) override {
         uint32_t pa = 0u;
         if (!HostPa(va, &pa)) return nullptr;
-        uint8_t* w = map_->PeekWrite(pa);
-        return w ? w : map_->PeekRead(pa, Cacheability::kCached);
+        return map_->PeekHost(pa);
     }
 
     bool ResolveGuestVaToPa(uint32_t va, uint32_t* pa) override { return HostPa(va, pa); }
@@ -150,11 +146,7 @@ public:
     void FlushTranslationCache() override { cache_->Flush(); }
     void DropPhysicalRange(uint32_t pa, uint32_t bytes) override { map_->InvalidateRange(pa, bytes); }
 
-    void SetResetPending(bool is_resume) override {
-        host_->OnResetRequested(is_resume);
-        if (!is_resume) host_->OnRebootRequested();
-        interrupts_->RequestReset();
-    }
+    void RequestResetDelivery() override { interrupts_->RequestReset(); }
 
     void EnterDeepSleep() override { cpu_state_->deep_sleep = 1u; }
 
@@ -169,17 +161,7 @@ public:
     void SetDmaRegion(uint32_t, uint32_t) override {}
 
 private:
-    void DeliverReset() {
-        interrupts_->ClearResetRequest();
-        const ShResetKind kind = cpu_->TakePendingResetKind();
-        UnwindRollback    still_pending([this, kind] {
-            cpu_->SetPendingResetKind(kind);
-            interrupts_->RequestReset();
-        });
-        cpu_->ResetState(kind);
-        host_->OnResetDelivered();
-        still_pending.Commit();
-    }
+    void DeliverReset() { DeliverPendingReset(*cpu_, *interrupts_); }
 
     bool HostPa(uint32_t va, uint32_t* pa) {
         if (ShAddressSpace::DirectlyMapped(va) || (ShAddressSpace::Paged(va) && !mmu_->Translates(va))) {
@@ -198,7 +180,6 @@ private:
     ShCpu*              cpu_            = nullptr;
     ShCpuState*         cpu_state_      = nullptr;
     ShTranslationCache* cache_          = nullptr;
-    EngineHost*         host_           = nullptr;
     ShBlockCompiler*    compiler_       = nullptr;
     PhysicalMap*        map_            = nullptr;
     GuardedBlockEntry*  block_entry_    = nullptr;

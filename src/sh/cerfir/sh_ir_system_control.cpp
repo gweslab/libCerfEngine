@@ -34,7 +34,7 @@ void ShIrTranslateSleep(ShIrContext& c) {
 
 void ShIrTranslateTrapa(ShIrContext& c) {
     const ShDecodedInsn& d = *c.d;
-    c.b->CallConst(ShIrHostCallConst(reinterpret_cast<const void*>(&ShCpu::TrapHelper)), 3u,
+    c.b->CallConst(cerfir::CdeclVoidCall(reinterpret_cast<const void*>(&ShCpu::TrapHelper)), 3u,
                    cerfir::CallHostAddress(c.cpu), d.guest_address + d.length, d.disp, 0u);
 }
 

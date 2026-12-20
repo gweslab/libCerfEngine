@@ -18,6 +18,8 @@ namespace host {
 uint8_t* CERFENGINE_FASTCALL PhysicalTranslate(void* context, uint32_t pa, bool write,
                                                PhysicalPage& page);
 
+const uint8_t* CERFENGINE_FASTCALL PhysicalStorage(void* context, uint32_t pa);
+
 }
 
 }

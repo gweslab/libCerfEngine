@@ -14,6 +14,8 @@ struct JitBlock {
 
     uint8_t* native_start = nullptr;
 
+    uint32_t context[2]   = {0, 0};
+
     JitBlockIndex* owner  = nullptr;
 
     JitBlock* page_next[2] = {nullptr, nullptr};

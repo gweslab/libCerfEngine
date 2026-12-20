@@ -62,7 +62,7 @@ private:
     }
 
     void RequestReset(ShResetKind kind) {
-        rig_.Cpu().SetPendingResetKind(kind);
+        rig_.Cpu().PendingReset().Set(kind);
         rig_.Guest().SetResetPending(false);
     }
 

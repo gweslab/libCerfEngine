@@ -201,16 +201,11 @@ void* MipsBlockCompiler::EmitIrBlock(uint32_t guest_pc, uint32_t phys_start,
 void MipsBlockCompiler::FillLink(const IrIndex* index, JitBlock* stored, uint32_t guest_pc,
                                  uint32_t phys_start, uint8_t* code, uint32_t privilege) {
     const bool m16            = cpu_state_->isa_mode != 0u;
-    link_.index               = index != nullptr ? index->idx : nullptr;
-    link_.self                = stored;
-    link_.key_start           = guest_pc;
-    link_.phys_start          = phys_start;
-    link_.native_start        = code;
-    link_.granule_bytes       = 1u << cpu_state_->min_page_shift;
-    link_.mode_set            = m16;
-    link_.jump_cache          = cache_->Space(m16).jump_cache;
-    link_.jump_cache_key_disp = JumpCacheKeyDisp(privilege);
-    link_.privilege           = privilege;
+    link_.Bind(index != nullptr ? index->idx : nullptr, stored, guest_pc, phys_start, cache_->Space(m16).jump_cache,
+               JumpCacheKeyDisp(privilege), privilege);
+    link_.native_start  = code;
+    link_.granule_bytes = 1u << cpu_state_->min_page_shift;
+    link_.mode_set      = m16;
 }
 
 size_t MipsBlockCompiler::GenerateIr(uint8_t* code, uint8_t* code_end, bool pending) {
@@ -228,17 +223,11 @@ void* MipsBlockCompiler::Compile(uint32_t guest_pc, uint32_t privilege) {
     BlockIndexSet& set = space.indices[privilege];
     JitBlockIndex& idx = set.Index(outer_global, asid);
 
-    JitBlock* ex = idx.FindExact(guest_pc);
-    if (ex) {
-        if (ex->native_start && ex->phys_start == phys_start &&
-            TailStillMapped(ex, privilege)) {
-            space.JumpCacheInsert(privilege, guest_pc,
-                                  ex->index_split != 0u ? nullptr : ex->native_start, ex);
-            return ex->native_start;
-        }
-        const platform::CodeWriteScope write;
-        space.RemoveBlock(ex);
-    }
+    const JitBlock* reused =
+        JitBlockEmitter::ReuseIndexed(space, idx, privilege, guest_pc, false, [&](const JitBlock& blk) {
+            return blk.phys_start == phys_start && TailStillMapped(&blk, privilege);
+        });
+    if (reused != nullptr) return reused->native_start;
 
     const uint64_t compile_start_ns = report_compiles_ ? SteadyClockNs() : 0u;
 
